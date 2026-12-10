@@ -93,6 +93,24 @@ body.menu #menu .card{pointer-events:auto}
 .big:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.2)}
 .ghost{display:block;width:100%;margin-top:8px;border:0;border-radius:14px;min-height:44px;font:inherit;font-weight:700;color:var(--ink);background:rgba(var(--tint),.09);cursor:pointer}
 #mMsg{display:block;min-height:16px;margin-top:8px;font-size:12px;opacity:.8}
+.stages{display:flex;gap:6px;margin-top:2px}
+.stages span{flex:1;border-radius:12px;padding:6px 4px;background:rgba(var(--tint),.07);font-size:11.5px;font-weight:700;text-align:center;line-height:1.2}
+.stages small{display:block;font-weight:600;font-size:10.5px;color:var(--accent)}
+.hs{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:13px;counter-reset:hs}
+.hs li{display:flex;gap:8px;align-items:baseline;padding:3px 8px;border-radius:8px;background:rgba(var(--tint),.06);counter-increment:hs}
+.hs li::before{content:counter(hs);font-weight:900;color:var(--accent);width:12px}
+.hs li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hs li small{opacity:.65;font-size:11px}
+.hs li b{font-variant-numeric:tabular-nums}
+.hs li.me{background:var(--accent);color:#fff}.hs li.me::before{color:#fff}
+.hs li.none{opacity:.6;justify-content:center}.hs li.none::before{content:none}
+.foot{display:flex;gap:8px;align-items:stretch;margin-top:10px}
+.coffee{flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:14px;background:#ffdd00;color:#1a1a1a;font-weight:800;text-decoration:none;font-size:13.5px}
+.p30{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:14px;background:#111;color:#fff;text-decoration:none;font-size:10px;line-height:1.15;font-weight:600}
+.p30 b{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#fff;color:#111;font-size:16px;font-weight:900}
+.name{display:flex;gap:6px;align-items:center;margin:8px 0;font-size:13px}
+.name input{flex:1;min-height:40px;border-radius:10px;border:2px solid rgba(var(--tint),.2);padding:0 10px;font:inherit;font-weight:700;color:var(--ink);background:rgba(255,255,255,.6);-webkit-user-select:text;user-select:text}
+#rNew{color:var(--accent);font-weight:900;letter-spacing:.06em;min-height:18px}
 #rk{font-size:64px;font-weight:900;line-height:1;margin:6px 0;color:var(--accent)}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:8px 0;font-size:13px}
 .stats b{font-variant-numeric:tabular-nums}
@@ -100,18 +118,19 @@ body.menu #menu .card{pointer-events:auto}
 <div id="menu" class="ov"><div class="card">
   <h2>BRICK BEAT</h2>
   <p class="sub">Dispense and reload in time to the music.</p>
-  <div class="lbl">Theme</div>
-  <div class="seg tseg" id="mTheme" role="group" aria-label="Theme">
-    <button data-t="a" aria-pressed="true">A<small>Gumdrop Day</small></button>
-    <button data-t="b" aria-pressed="false">B<small>Midnight Caramel</small></button>
-    <button data-t="c" aria-pressed="false">C<small>Studs &amp; Stickers</small></button>
-  </div>
+  <div class="stages" aria-label="Three stages, from easy to hard"><span>1 Gumdrop Day<small>Easy</small></span><span>2 Midnight Caramel<small>Normal</small></span><span>3 Studs &amp; Stickers<small>Hard</small></span></div>
+  <div class="lbl">Top scores</div>
+  <ol id="mScores" class="hs"></ol>
   <div class="lbl">Dispenser</div>
   <button id="mDisp" class="ghost" style="margin-top:0">Dispenser</button>
   <div class="seg" id="mSong" style="display:none"><button data-s="built" aria-pressed="true">Synth</button></div>
   <button id="mPlay" class="big">PLAY</button>
   <button id="mFree" class="ghost">Free play sandbox</button>
   <small id="mMsg" aria-live="polite"></small>
+  <div class="foot">
+    <a class="coffee" href="https://buy.stripe.com/5kQaEP5216G1dRu1YgaAw0j" target="_blank" rel="noopener">&#9749; Buy me a coffee &middot; $5</a>
+    <a class="p30" href="https://30products30days.com" target="_blank" rel="noopener" aria-label="Part of 30 Products 30 Days"><b>30</b><span>Part of<br>30 Products 30 Days</span></a>
+  </div>
 </div></div>
 
 <style>
@@ -135,7 +154,7 @@ body.game #pads{display:flex}
 #padR{background:linear-gradient(#4aa8ff,#2a6fd6)}
 </style>
 <div id="gh">
-  <div id="gScoreBox"><b id="gScore">0</b><span id="gCombo"></span></div>
+  <div id="gScoreBox"><small id="gStage" style="display:block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.7">Stage 1</small><b id="gScore">0</b><span id="gCombo"></span></div>
   <div id="gGroove"><small>Groove</small><div class="gm"><i id="gFill"></i></div></div>
 </div>
 <button id="gQuit" class="pill" aria-label="Quit to menu">✕</button>
@@ -173,13 +192,21 @@ body.select #sel{display:flex}
 </div>
 <div id="result" class="ov"><div class="card" style="text-align:center">
   <h2 id="rTitle">DONE</h2>
+  <div class="sub" id="rSub" style="margin-bottom:0"></div>
   <div id="rk">S</div>
+  <div id="rNew"></div>
   <div class="stats" style="text-align:left">
-    <span>Score</span><b id="rScore">0</b>
+    <span id="rTotL">Total score</span><b id="rTot">0</b>
+    <span>Stage score</span><b id="rScore">0</b>
     <span>Accuracy</span><b id="rAcc">0%</b>
     <span>Max combo</span><b id="rCombo">0</b>
     <span>Perfect / Great / Good</span><b id="rJ">0/0/0</b>
     <span>Missed</span><b id="rMiss">0</b>
+  </div>
+  <div id="rHS" style="text-align:left;display:none">
+    <label class="name">Name <input id="rName" maxlength="12" autocomplete="off" enterkeyhint="done" aria-label="Your name for the high score table"></label>
+    <div class="lbl" style="margin-top:6px">High scores</div>
+    <ol id="rScores" class="hs"></ol>
   </div>
   <button id="rAgain" class="big">PLAY AGAIN</button>
   <button id="rMenu" class="ghost">Menu</button>
@@ -226,10 +253,7 @@ function applyTheme(k,save){
   document.documentElement.dataset.theme=k;
   scene.background.setHex(BG); scene.fog.color.setHex(BG);
   hemi.color.setHex(TH.sky); hemi.groundColor.setHex(TH.gnd); hemi.intensity=TH.li; floor.material.color.setHex(TH.floor);
-  document.querySelectorAll('#mTheme button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===k)));
-  if(save){try{localStorage.setItem('sbr-theme',k);}catch(e){}}
 }
-document.querySelectorAll('#mTheme button').forEach(b=>b.addEventListener('click',()=>applyTheme(b.dataset.t,true)));
 
 const sun=new THREE.DirectionalLight(0xffffff,0.8);
 sun.position.set(6,18,10); sun.castShadow=true;
@@ -240,7 +264,7 @@ scene.add(sun);
 
 const floor=new THREE.Mesh(new THREE.CircleGeometry(240,48),new THREE.MeshStandardMaterial({color:0xeed9c0,roughness:1}));
 floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; scene.add(floor);
-{let k='a';try{k=localStorage.getItem('sbr-theme')||'a';}catch(e){} applyTheme(k,false);}
+applyTheme('a');
 
 const M=(c,r=0.55,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
 
@@ -724,7 +748,13 @@ function update(dt){
 /* =====================================================================
    RHYTHM GAME
    ===================================================================== */
-const WIN={perfect:0.07,great:0.12,good:0.17};
+const WIN0={perfect:0.07,great:0.12,good:0.17}, WIN=Object.assign({},WIN0);
+/* three stages, played in order: each is one theme with a faster tempo, denser patterns and tighter timing */
+const STAGES=[
+ {theme:'a',name:'Gumdrop Day',lvl:'Easy',bpm:100,bars:24,tier:0,win:1.3},
+ {theme:'b',name:'Midnight Caramel',lvl:'Normal',bpm:120,bars:28,tier:1,win:1.0},
+ {theme:'c',name:'Studs & Stickers',lvl:'Hard',bpm:140,bars:32,tier:2,win:0.85}
+];
 const FIRST_BAR=2;                                   // two bars of count-in before the first note
 const BUILT_BPM=[100,120,140];
 /* the real track: B[j] = time in seconds of beat j (smoothed from beat tracking, so tempo drift is followed); j%4===0 is a bar downbeat */
@@ -751,7 +781,7 @@ function genChart(bpm,offset,bars,diff0,tm){
   const st=init.slice(); let fi=(r()*6)|0;
   for(let b=0;b<bars;b++){
     // difficulty climbs gradually: starts easy, eases into normal, finishes hard
-    const L=Math.min(2,(b/(bars-3))*2.2), diff=Math.min(2,Math.floor(L)+(r()<L-Math.floor(L)?1:0));
+    const L=Math.max(0,Math.min(2,diff0-0.35+(b/(bars-1))*0.9)), diff=Math.min(2,Math.floor(L)+(r()<L-Math.floor(L)?1:0));
     const bar=FIRST_BAR+b, tt=tm?(s=>tm(bar*4+s/2)):(s=>offset+bar*bl+s*spb/2); let slots;
     if(st.length<=2&&b<bars-2){
       fi=(fi+1+((r()*5)|0))%6; const fl=FLAVOURS[fi];
@@ -817,7 +847,29 @@ function setUI(s){
   if(s!=='select'){disp.position.set(0,0,0);disp.rotation.y=0;}
   applyView(); place(); if(game.on){layoutGame();}
   if(s==='select')selEnter();
+  if(s==='menu'||s==='free'){applyTheme('a');for(const k in WIN0)WIN[k]=WIN0[k];hsRender($('mScores'));}
 }
+/* high scores (this device only) */
+function hsLoad(){try{const a=JSON.parse(localStorage.getItem('sbr-scores')||'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.score==='number'):[];}catch(e){return [];}}
+function hsSave(a){try{localStorage.setItem('sbr-scores',JSON.stringify(a));}catch(e){}}
+function hsSort(a){a.sort((x,y)=>y.score-x.score||x.at-y.at);}
+function hsName(){try{return localStorage.getItem('sbr-name')||'Player';}catch(e){return 'Player';}}
+function hsRender(el,me){
+  const a=hsLoad().slice(0,5); el.textContent='';
+  if(!a.length){const li=document.createElement('li');li.className='none';li.textContent='No scores yet. Be the first!';el.appendChild(li);return;}
+  a.forEach(x=>{const li=document.createElement('li');if(me&&x.id===me)li.className='me';
+    const n=document.createElement('span');n.textContent=x.name||'Player';
+    const st=document.createElement('small');st.textContent=x.win?'cleared':'stage '+x.stage;
+    const b=document.createElement('b');b.textContent=x.score.toLocaleString();
+    li.append(n,st,b);el.appendChild(li);});
+}
+$('rName').addEventListener('input',()=>{
+  const v=$('rName').value.trim().slice(0,12)||'Player';
+  try{localStorage.setItem('sbr-name',v);}catch(e){}
+  const a=hsLoad(),e=a.find(x=>x.id===game.hsLast); if(e){e.name=v;hsSave(a);}
+  hsRender($('rScores'),game.hsId);
+});
+$('rName').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur();});
 const msg=s=>{$('mMsg').textContent=s||'';};
 function segBind(id,fn){const el=$(id);el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...el.children].forEach(x=>x.setAttribute('aria-pressed',x===b));fn(b);});}
 function setSongUI(s){
@@ -827,8 +879,8 @@ segBind('mSong',b=>setSongUI(b.dataset.s));
 setSongUI(game.song);
 $('mFree').addEventListener('click',()=>{yaw=0.6;pitch=0.28;zoom=1;setUI('free');});
 $('toMenu').addEventListener('click',()=>{setUI('menu');});
-$('mPlay').addEventListener('click',()=>startGame());
-$('rAgain').addEventListener('click',()=>startGame());
+$('mPlay').addEventListener('click',()=>startGame(0));
+$('rAgain').addEventListener('click',()=>startGame(game.next?game.stage+1:0));
 $('rMenu').addEventListener('click',()=>setUI('menu'));
 $('gQuit').addEventListener('click',()=>{stopMusic();setUI('menu');});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&game.on){stopMusic();setUI('menu');}});
@@ -850,12 +902,16 @@ function loadTrack(cb){
    .then(b=>{TRACK.buf=b;TRACK.loading=false;msg('');cb();})
    .catch(()=>{TRACK.loading=false;setSongUI('built');msg('Track would not load – switched to the built-in synth.');});
 }
-function startGame(){
+function startGame(si){
+  si=si|0; const S=STAGES[si];
+  if(si===0){game.total=0;game.allCnt={p:0,g:0,o:0,m:0};}
+  game.stage=si; applyTheme(S.theme);
+  for(const k in WIN0)WIN[k]=WIN0[k]*S.win;
   initAudio(); if(!ac){msg('Audio is not available in this browser.');return;}
-  if(game.song==='track'&&!TRACK.buf){loadTrack(startGame);return;}
+  if(game.song==='track'&&!TRACK.buf){loadTrack(()=>startGame(si));return;}
   const tk=game.song==='track';
-  const bpm=tk?60/((TRACK.B[TRACK.B.length-1]-TRACK.B[0])/(TRACK.B.length-1)):BUILT_BPM[1],off=0,bars=tk?41:60; game.totalBars=FIRST_BAR+bars+2;
-  const ch=genChart(bpm,off,bars,game.diff,tk?bt:null);
+  const bpm=tk?60/((TRACK.B[TRACK.B.length-1]-TRACK.B[0])/(TRACK.B.length-1)):S.bpm,off=0,bars=tk?41:S.bars; game.totalBars=FIRST_BAR+bars+2;
+  const ch=genChart(bpm,off,bars,S.tier,tk?bt:null);
   Object.assign(game,{bpm,offset:off,spb:60/bpm,notes:ch.notes,score:0,combo:0,maxCombo:0,groove:60,cnt:{p:0,g:0,o:0,m:0},judge:null,bursts:[],lastBeat:-99,flash:[0,0],parts:[],amb:null,banner:null,shake:0,lastDraw:0});
   game.end=ch.notes[ch.notes.length-1].t+2.2;
   game.LA=Math.max(1.5,Math.min(2.2,4.2*60/bpm/2));
@@ -863,6 +919,8 @@ function startGame(){
   resetStack(ch.init);
   setUI('play');
   game.t0=ac.currentTime+1.4; cA=0;
+  $('gStage').textContent='Stage '+(si+1)+' · '+S.lvl;
+  game.banner={txt:'STAGE '+(si+1)+' · '+S.lvl.toUpperCase(),col:'#ffe46b',at:performance.now()};
   startMusic(); gHud(true);
   sizeHW(); layoutGame();
 }
@@ -870,7 +928,22 @@ function finish(ok){
   stopMusic();
   const c=game.cnt, total=game.notes.length, acc=(c.p+c.g*0.8+c.o*0.5)/Math.max(1,total);
   const rank=!ok?'F':acc>=0.95?'S':acc>=0.88?'A':acc>=0.75?'B':acc>=0.6?'C':'D';
-  $('rTitle').textContent=ok?'SONG COMPLETE':'JAMMED!';
+  game.total=(game.total||0)+game.score;
+  const si=game.stage|0, S=STAGES[si], last=si===STAGES.length-1, over=!ok||last;
+  game.next=ok&&!last;
+  $('rTitle').textContent=!ok?'GAME OVER':last?'YOU WIN!':'STAGE CLEAR!';
+  $('rSub').textContent=!ok?'Jammed on stage '+(si+1)+' · '+S.name:last?'All three stages cleared':'Stage '+(si+1)+' · '+S.name+' done. Next: '+STAGES[si+1].name+' ('+STAGES[si+1].lvl+')';
+  $('rAgain').textContent=game.next?'NEXT STAGE':'PLAY AGAIN';
+  $('rTot').textContent=game.total.toLocaleString();
+  $('rNew').textContent=''; $('rHS').style.display='none'; game.hsId=null;
+  if(over){
+    const e={id:Date.now()+'-'+((Math.random()*1e6)|0),name:hsName(),score:game.total,stage:ok?3:si+1,win:ok,at:Date.now()};
+    const list=hsLoad(); list.push(e); hsSort(list); hsSave(list.slice(0,20));
+    const pos=list.indexOf(e);
+    if(e.score>0&&pos<5){game.hsId=e.id; $('rNew').textContent=pos===0?'NEW HIGH SCORE!':'TOP 5 SCORE!';}
+    $('rName').value=e.name; game.hsLast=e.id;
+    $('rHS').style.display='block'; hsRender($('rScores'),game.hsId);
+  }
   $('rk').textContent=rank; $('rScore').textContent=game.score.toLocaleString();
   $('rAcc').textContent=Math.round(acc*100)+'%'; $('rCombo').textContent=game.maxCombo;
   $('rJ').textContent=c.p+' / '+c.g+' / '+c.o; $('rMiss').textContent=c.m;
@@ -881,7 +954,7 @@ function finish(ok){
 const mult=()=>Math.min(4,1+Math.floor(game.combo/10));
 function say(txt,col){game.judge={txt,col,at:performance.now()};}
 function gHud(force){
-  $('gScore').textContent=game.score.toLocaleString();
+  $('gScore').textContent=((game.total||0)+game.score).toLocaleString();
   $('gCombo').textContent=game.combo>1?game.combo+' combo · x'+mult()+(game.combo>=30?' · FEVER':''):'';
   const g=Math.max(0,Math.min(100,game.groove)), f=$('gFill'); f.style.width=g+'%';
   f.style.background=g<25?'#e5463c':g<50?'#f0a92a':'#5cc95a';
@@ -1174,6 +1247,7 @@ function loop(now){
 setHead('santa');
 resize();hud();
 setUI('menu');
+if(/[?&]thanks=coffee/.test(location.search)){setTimeout(()=>toast('Thanks for the coffee!'),600);try{history.replaceState(null,'',location.pathname);}catch(e){}}
 requestAnimationFrame(loop);
 })();
 </script>
