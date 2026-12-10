@@ -1000,9 +1000,9 @@ function drawHW(now){
   for(let b=tk2?Math.max(0,beatAt(now-0.6)):Math.max(0,Math.floor((now-game.offset-0.6)/spb));;b++){ const t=bT(b); if(t===undefined)break; const p=1-(t-now)/LA; if(p<-0.02)break; rows.push({b,p,t}); }
   x.save(); x.beginPath(); x.moveTo(cx-wT/2,yT); x.lineTo(cx+wT/2,yT); x.lineTo(cx+wB/2*1.03,yB+26); x.lineTo(cx-wB/2*1.03,yB+26); x.closePath(); x.clip();
   for(let i=0;i<rows.length-1;i++){ const a=rows[i], c=rows[i+1], y0=yOf(a.p), y1=yOf(Math.max(0,c.p)), w0=wAt(y0)*1.03, w1=wAt(y1)*1.03;
-    const off=a.b%2?0.125:0, N=4;
+    const off=0, N=1;
     for(let j=-1;j<N;j++){ let f0=-.5+(j+0.0)/N+off, f1=f0+1/N; if(f1<=-.5||f0>=.5)continue; f0=Math.max(-.5,f0); f1=Math.min(.5,f1);
-      const gp=0.045*(f1-f0), k=(((a.b*3+j*5)%6)+6)%6, g0=f0+gp, g1=f1-gp, yg=(y0-y1)*0.07;
+      const gp=0.012*(f1-f0), k=(((a.b*5+j)%6)+6)%6, g0=f0+gp, g1=f1-gp, yg=(y0-y1)*0.07;
       x.globalAlpha=TH.ba; x.fillStyle=hex(FLAVOURS[k].c);
       x.beginPath(); x.moveTo(cx+g0*w1,y1+yg); x.lineTo(cx+g1*w1,y1+yg); x.lineTo(cx+g1*w0,y0-yg); x.lineTo(cx+g0*w0,y0-yg); x.closePath(); x.fill();
       if(TH.stroke){x.globalAlpha=1;x.lineWidth=2.5;x.strokeStyle=TH.stroke;x.stroke();}
