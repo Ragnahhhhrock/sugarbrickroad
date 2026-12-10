@@ -105,11 +105,7 @@ body.menu #menu,body.result #result{display:flex}
   </div>
   <div class="lbl">Dispenser</div>
   <button id="mDisp" class="ghost" style="margin-top:0">Dispenser</button>
-  <div class="lbl">Music</div>
-  <div class="seg" id="mSong" role="group" aria-label="Music">
-    <button data-s="track" aria-pressed="true">My track<small>~120 BPM</small></button>
-    <button data-s="built" aria-pressed="false">Synth<small>built-in</small></button>
-  </div>
+  <div class="seg" id="mSong" hidden><button data-s="built" aria-pressed="true">Synth</button></div>
   <div class="lbl">Difficulty</div>
   <div class="seg" id="mDiff" role="group" aria-label="Difficulty">
     <button data-d="0" aria-pressed="false">Easy<small>100 BPM</small></button>
@@ -477,7 +473,7 @@ let eaten=0, buttonY=STEM_TOP-0.1;
 let tilt=0,tv=0,tiltTarget=0,mode='idle',tapDone=false,armed=true,noEject=false,loadState=null,roll=null;
 const stackY=i=>STEM_TOP-0.01-T/2-i*T;
 const RS={lift:3.2,add:0.17,wait:0.5,kr:5};          // refill animation speeds (the game speeds these up)
-const game={on:false,state:'menu',song:'track',diff:1,click:false,buf:null,bpm:120,offset:0,spb:.5,LA:1.9,
+const game={on:false,state:'menu',song:'built',diff:1,click:false,buf:null,bpm:120,offset:0,spb:.5,LA:1.9,
   notes:[],t0:0,end:0,score:0,combo:0,maxCombo:0,groove:60,cnt:{p:0,g:0,o:0,m:0},judge:null,pulse:0,lastBeat:-99,
   flash:[0,0],hitT:0,bursts:[],mg:null,src:null,timer:null,dirty:true};
 
@@ -1119,7 +1115,7 @@ function selTick(dt){
     const dy=((SEL.view[0]-yaw+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI, k=Math.min(1,dt*6);
     yaw+=dy*k; pitch+=(SEL.view[1]-pitch)*k;
     if(Math.abs(dy)<0.01&&Math.abs(SEL.view[1]-pitch)<0.01)SEL.view=null;
-  } else if(SEL.auto)yaw+=dt*0.7;
+  } else if(SEL.auto){yaw+=dt*0.785; const w=now/1000; zoom=1.2-0.25*Math.cos(w*0.785); pitch=0.2+0.18*Math.sin(w*0.785);}
   disp.position.y=Math.sin(now/500)*0.12;
   if(!A){disp.position.x=0;disp.rotation.y=0;return;}
   A.t+=dt/0.5;
