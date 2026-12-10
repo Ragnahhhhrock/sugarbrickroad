@@ -105,13 +105,7 @@ body.menu #menu,body.result #result{display:flex}
   </div>
   <div class="lbl">Dispenser</div>
   <button id="mDisp" class="ghost" style="margin-top:0">Dispenser</button>
-  <div class="seg" id="mSong" hidden><button data-s="built" aria-pressed="true">Synth</button></div>
-  <div class="lbl">Difficulty</div>
-  <div class="seg" id="mDiff" role="group" aria-label="Difficulty">
-    <button data-d="0" aria-pressed="false">Easy<small>100 BPM</small></button>
-    <button data-d="1" aria-pressed="true">Normal<small>120 BPM</small></button>
-    <button data-d="2" aria-pressed="false">Hard<small>140 BPM</small></button>
-  </div>
+  <div class="seg" id="mSong" style="display:none"><button data-s="built" aria-pressed="true">Synth</button></div>
   <button id="mPlay" class="big">PLAY</button>
   <button id="mFree" class="ghost">Free play sandbox</button>
   <small id="mMsg" aria-live="polite"></small>
@@ -751,12 +745,14 @@ const PAT=[
 const PAT_AFTER=[[[4,6],[4],[4,6]],[[4,6],[4,5,6],[4,6,7]],[[4,5,6,7],[4,5,6],[4,6,7]]];
 const WHITE=new THREE.Color(1,1,1);
 function noteColours(c){const k=new THREE.Color(c);return{base:k.getStyle(),light:k.clone().lerp(WHITE,.55).getStyle(),dark:k.clone().multiplyScalar(.62).getStyle()};}
-function genChart(bpm,offset,bars,diff,tm){
-  const spb=60/bpm, bl=spb*4, r=rng(1234+diff*77+Math.round(bpm*10));
+function genChart(bpm,offset,bars,diff0,tm){
+  const spb=60/bpm, bl=spb*4, r=rng(1234+77+Math.round(bpm*10));
   const pick=a=>a[(r()*a.length)|0];
   const notes=[], init=[]; for(let i=0;i<8;i++)init.push(FLAVOURS[(r()*6)|0].c);
   const st=init.slice(); let fi=(r()*6)|0;
   for(let b=0;b<bars;b++){
+    // difficulty climbs gradually: starts easy, eases into normal, finishes hard
+    const L=Math.min(2,(b/(bars-3))*2.2), diff=Math.min(2,Math.floor(L)+(r()<L-Math.floor(L)?1:0));
     const bar=FIRST_BAR+b, tt=tm?(s=>tm(bar*4+s/2)):(s=>offset+bar*bl+s*spb/2); let slots;
     if(st.length<=2&&b<bars-2){
       fi=(fi+1+((r()*5)|0))%6; const fl=FLAVOURS[fi];
@@ -825,11 +821,8 @@ function setUI(s){
 }
 const msg=s=>{$('mMsg').textContent=s||'';};
 function segBind(id,fn){const el=$(id);el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...el.children].forEach(x=>x.setAttribute('aria-pressed',x===b));fn(b);});}
-segBind('mDiff',b=>{game.diff=+b.dataset.d;});
 function setSongUI(s){
   game.song=s; [...$('mSong').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.s===s));
-  const L=s==='track'?['sparse','steady','busy']:BUILT_BPM.map(v=>v+' BPM');
-  [...$('mDiff').children].forEach((b,i)=>{b.querySelector('small').textContent=L[i];});
 }
 segBind('mSong',b=>setSongUI(b.dataset.s));
 setSongUI(game.song);
@@ -862,7 +855,7 @@ function startGame(){
   initAudio(); if(!ac){msg('Audio is not available in this browser.');return;}
   if(game.song==='track'&&!TRACK.buf){loadTrack(startGame);return;}
   const tk=game.song==='track';
-  const bpm=tk?60/((TRACK.B[TRACK.B.length-1]-TRACK.B[0])/(TRACK.B.length-1)):BUILT_BPM[game.diff],off=0,bars=tk?41:40; game.totalBars=FIRST_BAR+bars+2;
+  const bpm=tk?60/((TRACK.B[TRACK.B.length-1]-TRACK.B[0])/(TRACK.B.length-1)):BUILT_BPM[1],off=0,bars=tk?41:60; game.totalBars=FIRST_BAR+bars+2;
   const ch=genChart(bpm,off,bars,game.diff,tk?bt:null);
   Object.assign(game,{bpm,offset:off,spb:60/bpm,notes:ch.notes,score:0,combo:0,maxCombo:0,groove:60,cnt:{p:0,g:0,o:0,m:0},judge:null,bursts:[],lastBeat:-99,flash:[0,0],parts:[],amb:null,banner:null,shake:0,lastDraw:0});
   game.end=ch.notes[ch.notes.length-1].t+2.2;
