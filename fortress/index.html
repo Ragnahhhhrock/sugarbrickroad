@@ -39,7 +39,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .slot.sel{border-color:var(--straw);background:#fff}
 .slot.empty{opacity:.35}
 .slot .shape{display:grid;gap:2px}
-.slot .shape i{width:16px;height:16px;border-radius:4px;display:block;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+.slot .shape i{width:16px;height:16px;border-radius:6px;display:block;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
 .slot .lbl{position:absolute;bottom:3px;font-size:9.5px;font-weight:700;opacity:.6;text-transform:uppercase;letter-spacing:.04em}
 #rot{width:74px;background:var(--grape);color:#fff;border-radius:14px;box-shadow:0 5px 0 #6532A3;font-size:26px}
 #rot:active{transform:translateY(4px);box-shadow:0 1px 0 #6532A3}
@@ -110,7 +110,7 @@ const W=7,H=9,LH=0.5,MAXH=2,WAVES=10;
 const JAR={x:3,y:6};
 const GATES=[{x:1,y:0,dx:0,dy:-1},{x:5,y:0,dx:0,dy:-1},{x:0,y:3,dx:-1,dy:0},{x:6,y:3,dx:1,dy:0}];
 const COL={straw:0xE8326B,mint:0x58C2AE,jaw:0x8D4FD6,lemon:0xFFD426,cream:0xFFF6EA,ink:0x3B2320};
-const BT={straw:{hp:2,col:COL.straw,name:'Berry'},mint:{hp:4,col:COL.mint,name:'Mint'},jaw:{hp:6,col:COL.jaw,name:'Jawbreaker'}};
+const BT={straw:{hp:2,col:0xF06A98,name:'Berry'},mint:{hp:4,col:0x63CDB5,name:'Mint'},jaw:{hp:6,col:0x9A6BE0,name:'Jawbreaker'}};
 const SHAPES={one:[[0,0]],two:[[0,0],[1,0]],ell:[[0,0],[1,0],[0,1]]};
 const EK={gob:{speed:1.05,chew:1,col:0x9BD84A,size:.34,hop:false},zoom:{speed:2.1,chew:.7,col:0xFF8A1C,size:.27,hop:false},hop:{speed:1.15,chew:1,col:0x4AA8FF,size:.32,hop:true}};
 
@@ -142,18 +142,25 @@ const gumGeo=new THREE.SphereGeometry(.13,12,10);const gums=[];
 for(let i=0;i<10;i++){const s=new THREE.Mesh(gumGeo,mat(GBC[i%8]));const a=i*2.4,r=i<9?.2:0;s.position.set(Math.cos(a)*r*(i%3?1:.4),.15+Math.floor(i/3)*.19,Math.sin(a)*r*(i%3?1:.4));jar.add(s);gums.push(s);}
 // dispenser (simple candy dispenser hovering over the aim point)
 const disp=new THREE.Group();scene.add(disp);
-const body=new THREE.Mesh(new THREE.BoxGeometry(.5,1.1,.34),mat(COL.straw));body.position.y=.55;disp.add(body);
+const body=new THREE.Mesh(new THREE.BoxGeometry(.38,1.15,.3),mat(COL.straw));body.position.y=.58;disp.add(body);const peek=new THREE.Mesh(tabletGeo(),new THREE.MeshPhongMaterial({color:0xFF8FB3,shininess:60}));peek.scale.set(.4,.5,.4);peek.position.set(0,1.12,.2);disp.add(peek);
 const head=new THREE.Mesh(new THREE.SphereGeometry(.32,18,14),mat(0xFFE0C2));head.position.y=1.32;disp.add(head);
 const cap=new THREE.Mesh(new THREE.ConeGeometry(.3,.4,16),mat(COL.lemon));cap.position.y=1.7;disp.add(cap);
 for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.05,8,6),mat(COL.ink));e.position.set(s*.11,1.38,.28);disp.add(e);}
 disp.traverse(o=>{if(o.isMesh)o.castShadow=true;});
 disp.position.set(wx(JAR.x),3.2,wz(JAR.y));const dispT=new THREE.Vector3().copy(disp.position);
-// shared brick geometry
-const brickGeo=new THREE.BoxGeometry(.92,LH*.94,.92);const studGeo=new THREE.CylinderGeometry(.14,.14,.08,12);
-function brickMesh(type){const g=new THREE.Group();const m=mat(BT[type].col);const b=new THREE.Mesh(brickGeo,m);b.castShadow=b.receiveShadow=true;g.add(b);
-  for(const [sx,sz] of[[-.22,-.22],[.22,-.22],[-.22,.22],[.22,.22]]){const s=new THREE.Mesh(studGeo,m);s.position.set(sx,LH*.47+.04,sz);g.add(s);}
-  if(type==='jaw'){const r=new THREE.Mesh(new THREE.TorusGeometry(.3,.05,6,16),mat(COL.lemon));r.rotation.x=Math.PI/2;r.position.y=LH*.47+.02;g.add(r);}
-  return g;}
+// candy tablets: each brick layer is two rounded sugar tablets side by side, like candy from the dispenser
+function tabletGeo(){const w=.86,h=.4,r=.13,sh=new THREE.Shape();
+  sh.moveTo(-w/2+r,-h/2);sh.lineTo(w/2-r,-h/2);sh.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);sh.lineTo(w/2,h/2-r);sh.quadraticCurveTo(w/2,h/2,w/2-r,h/2);
+  sh.lineTo(-w/2+r,h/2);sh.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);sh.lineTo(-w/2,-h/2+r);sh.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);
+  const g=new THREE.ExtrudeGeometry(sh,{depth:LH*.62,bevelEnabled:true,bevelThickness:.07,bevelSize:.05,bevelSegments:3,curveSegments:8});
+  g.center();g.rotateX(-Math.PI/2);return g;}
+const TG=tabletGeo();const tmats={};
+function tmat(c){if(!tmats[c])tmats[c]=new THREE.MeshPhongMaterial({color:c,shininess:60,specular:0x553333});return tmats[c];}
+const TINT={straw:[0xFF8FB3,0xF06A98],mint:[0x8EE3CF,0x63CDB5],jaw:[0xB58AF0,0x9A6BE0]};
+function brickMesh(type){const g=new THREE.Group();const [c1,c2]=TINT[type];
+  for(const s of[-1,1]){const t=new THREE.Mesh(TG,tmat(s<0?c1:c2));t.position.z=s*.23;t.castShadow=t.receiveShadow=true;g.add(t);}
+  if(type==='jaw'){const r=new THREE.Mesh(new THREE.TorusGeometry(.3,.045,6,18),tmat(COL.lemon));r.rotation.x=Math.PI/2;r.position.y=LH*.45;g.add(r);}
+  g.rotation.y=(Math.random()-.5)*.08;return g;}
 // ghost
 const ghostMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55,depthWrite:false});
 const ghostBad=new THREE.MeshBasicMaterial({color:0xff3355,transparent:true,opacity:.45,depthWrite:false});
