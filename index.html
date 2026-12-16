@@ -513,9 +513,10 @@ function addCandy(c,spawn){
   if(spawn){m.position.set(spawn.x,spawn.y,spawn.z);m.quaternion.copy(Q0);} else m.position.set(0,stackY(0),0);
   inner.add(m); stack.unshift({m,c}); hud();
 }
-function eject(){
+function eject(c){
   if(!stack.length){if(!game.on)toast('Empty – tap a roll to refill');return false;}
-  const s=stack.shift(), m=s.m; inner.remove(m); m.position.y+=inner.position.y; m.quaternion.identity(); scene.add(m);
+  const s=stack.shift(), m=s.m;
+  if(c!=null&&s.c!==c){ if(!cmat[c])cmat[c]=M(c,.45); m.material=cmat[c]; s.c=c; } // match the brick shown on the conveyor inner.remove(m); m.position.y+=inner.position.y; m.quaternion.identity(); scene.add(m);
   frees.push({m,vx:(Math.random()-.5)*0.9,vy:3.4,vz:4.4+Math.random(),wx:(Math.random()-.5)*9,wy:(Math.random()-.5)*9,wz:(Math.random()-.5)*9,grounded:false,rest:false,eat:0,age:0});
   if(frees.length>28){const f=frees.shift();scene.remove(f.m);}
   blip(900,.07,'triangle',game.on?.05:.09,-500); buzz(12); hud();
@@ -978,7 +979,7 @@ function hit(n,d){
   groove(k==='p'?2.2:k==='g'?1.4:0.6);
   say(k==='p'?'PERFECT':k==='g'?'GREAT':'GOOD',k==='p'?'#ffe46b':k==='g'?'#8cf08a':'#9ad4ff');
   game.bursts.push({lane:n.lane,at:performance.now(),c:n.cs.base}); fxHit(n,k); fxBanner(game.combo);
-  if(n.lane===0){ if(mode==='idle'&&eject())game.hitT=0.09; else blip(130,.06,'square',.06,-40); }
+  if(n.lane===0){ if(mode==='idle'&&eject(n.c))game.hitT=0.09; else blip(130,.06,'square',.06,-40); }
   else { const fl=FLAVOURS.find(f=>f.c===n.c)||FLAVOURS[0]; loadRoll(fl); }
   gHud();
 }
