@@ -280,7 +280,7 @@ function faceVisible(now){return F.seen&&now-F.seen<700;}
 
 /* ---------- game state ---------- */
 const S={mode:'touch',phase:'home',gt:0,wt:0,level:1,score:0,combo:0,bestCombo:0,eaten:0,gold:0,teeth:5,
-  bricks:[],plan:[],disp:[],parts:[],pops:[],P:null,quota:0,lastArrival:0,lastS:0,prevLane:1,
+  bricks:[],plan:[],disp:[],parts:[],pops:[],ejects:[],P:null,quota:0,lastArrival:0,lastS:0,prevLane:1,
   facing:1,faceX:1,mouthT:0,chompBuf:0,userPause:false,faceLost:false,bannerT:0,overT:0,snap:false,shake:0};
 const snapCv=document.createElement('canvas');snapCv.width=snapCv.height=320;const snapCtx=snapCv.getContext('2d');
 
@@ -301,7 +301,7 @@ const LVTXT=['','Face the centre conveyor','New conveyor on the right!','Three c
 const DCOL=['#E8326B','#8D4FD6','#4AA8FF'];
 
 function newGame(){
-  Object.assign(S,{gt:0,level:0,score:0,combo:0,bestCombo:0,eaten:0,gold:0,teeth:5,bricks:[],plan:[],disp:[],parts:[],pops:[],snap:false,userPause:false,faceLost:false,facing:1,faceX:1});
+  Object.assign(S,{gt:0,level:0,score:0,combo:0,bestCombo:0,eaten:0,gold:0,teeth:5,bricks:[],plan:[],disp:[],parts:[],pops:[],ejects:[],snap:false,userPause:false,faceLost:false,facing:1,faceX:1});
   F.box=null;
   snapCtx.clearRect(0,0,320,320);
   nextLevel();
@@ -332,14 +332,15 @@ function schedule(){
     s=Math.max(bestS,S.gt+0.05);
     const r=Math.random();const type=r<P.sour?'s':r<P.sour+P.gold?'g':'n';
     best.planLane=lane;best.planT=s;
-    S.plan.push({s,lane,d:best,type});
+    S.plan.push({s,lane,d:best,type,col:type==='n'?pick(PAL):null});
     S.lastArrival=s+0.9*P.tr;S.lastS=s;S.prevLane=lane;S.quota--;
   }
 }
+const EJ=0.6;
 function spawn(e){
-  const d=e.d;d.x=e.lane;d.tilt=1;
-  S.bricks.push({lane:e.lane,t0:S.gt,tr:S.P.tr,p:0,type:e.type,col:e.type==='n'?pick(PAL):null,st:'ride',wob:rnd(0,6)});
-  SFX.pop();
+  const d=e.d;d.x=e.lane;
+  S.ejects=S.ejects.filter(j=>j.e!==e);
+  S.bricks.push({lane:e.lane,t0:S.gt,tr:S.P.tr,p:0,type:e.type,col:e.col,st:'ride',wob:rnd(0,6)});
 }
 
 /* ---------- input ---------- */
@@ -366,7 +367,11 @@ addEventListener('keydown',e=>{
 function update(dt){
   S.gt+=dt;
   schedule();
-  for(const e of S.plan){if(!e.done&&e.s<=S.gt){e.done=true;spawn(e);}}
+  for(const e of S.plan){
+    // the dispenser spins, flips its head and pushes the brick out just before it lands on the conveyor
+    if(!e.anim&&e.s-EJ<=S.gt){e.anim=true;e.d.tilt=1;e.d.ejT=0;e.d.ejD=Math.max(.15,e.s-S.gt);S.ejects.push({e,t0:S.gt,dur:Math.max(.15,e.s-S.gt)});SFX.pop();}
+    if(!e.done&&e.s<=S.gt){e.done=true;spawn(e);}
+  }
   S.plan=S.plan.filter(e=>!e.done);
   // dispensers glide to their next drop
   // bricks
@@ -421,7 +426,7 @@ function fx(dt){
   }
   S.bricks=S.bricks.filter(b=>b.st!=='gone');
   for(const d of S.disp){const nx=S.plan.filter(e=>e.d===d).sort((a,b)=>a.s-b.s)[0];const tl=nx?nx.lane:(d.own.includes(Math.round(d.x))&&Math.abs(d.x-Math.round(d.x))<.01?d.x:d.home);const dx=tl-d.x;d.x+=Math.sign(dx)*Math.min(Math.abs(dx),2.5*dt);
-    d.tilt=Math.max(0,d.tilt-dt*4);d.enter=Math.max(0,d.enter-dt*2.5);}
+    d.tilt=Math.max(0,d.tilt-dt*4);if(d.ejT!=null)d.ejT+=dt;d.enter=Math.max(0,d.enter-dt*2.5);}
   S.mouthT=Math.max(0,S.mouthT-dt);S.shake=Math.max(0,S.shake-dt);
 }
 
@@ -527,7 +532,7 @@ function draw(){
   for(let l=0;l<3;l++)drawBelt(l,act.includes(l));
   // bricks far → near
   const ride=S.bricks.filter(b=>b.st==='ride').sort((a,b)=>a.p-b.p);
-  for(const b of ride){const p=Math.min(b.p,1.05);const pop=Math.min(1,b.p*25);drawBrick(xAt(b.lane,Math.min(p,1)),yAt(Math.min(p,1))-hwAt(p)*.3,hwAt(p)*1.5*pop,b.type,b.col,Math.sin(S.wt*3+b.wob)*.03);}
+  for(const b of ride){const p=Math.min(b.p,1.05);const pop=1;drawBrick(xAt(b.lane,Math.min(p,1)),yAt(Math.min(p,1))-hwAt(p)*.3,hwAt(p)*1.5*pop,b.type,b.col,Math.sin(S.wt*3+b.wob)*.03);}
   if(!D3)for(const d of S.disp)drawDispenser(d);
   drawMouth();
   for(const b of S.bricks){
@@ -587,7 +592,7 @@ function togglePause(on){
   S.userPause=on;show('pause',on);$('pCal').style.display=S.mode==='face'?'block':'none';
 }
 function gameOver(){
-  S.phase='over';S.overT=1.1;SFX.over();buzz([60,40,120]);
+  S.phase='over';S.overT=1.1;S.ejects=[];SFX.over();buzz([60,40,120]);
 }
 function showOver(){
   $('banner').style.display='none';$('lost').style.display='none';
@@ -704,10 +709,14 @@ const D3=(()=>{
     const sph=(r,mat,x,y,z,sx,sy,sz)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,24,16),mat);m.position.set(x,y,z);m.scale.set(sx||1,sy||1,sz||1);head.add(m);return m;};
     const plate=mat=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,0.35,32),mat);b.scale.z=.95;b.position.y=.175;head.add(b);};
     H_.build(sph,head,plate);
-    body.rotation.set(0.22,-0.42,0);
-    scene.add(root);return{root,pivot};
+    root.rotation.x=0.22;body.rotation.y=-0.42;
+    const slot=new THREE.Object3D();slot.position.set(0,STEM_TOP-0.45,1.25);body.add(slot);
+    scene.add(root);return{root,body,pivot,slot};
   }
-  const KINDS=['santa','smiley','horse'],pool=[];
+  const KINDS=['santa','smiley','horse'],pool=[],tabs=[];
+  const TG=(()=>{const w=1,h=.56,r=.2,s=new THREE.Shape();s.moveTo(-w/2+r,-h/2);s.lineTo(w/2-r,-h/2);s.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);s.lineTo(w/2,h/2-r);s.quadraticCurveTo(w/2,h/2,w/2-r,h/2);s.lineTo(-w/2+r,h/2);s.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);s.lineTo(-w/2,-h/2+r);s.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);
+    const g=new THREE.ExtrudeGeometry(s,{depth:.3,bevelEnabled:true,bevelThickness:.06,bevelSize:.05,bevelSegments:2,curveSegments:6});g.center();return g;})();
+  function tab(i){if(!tabs[i]){tabs[i]=new THREE.Mesh(TG,M(0xffffff,.35));scene.add(tabs[i]);}return tabs[i];}
   function resize3(){R.setSize(G.W,G.H,false);c3.style.width=G.W+'px';c3.style.height=G.H+'px';cam.left=0;cam.right=G.W;cam.top=0;cam.bottom=-G.H;cam.updateProjectionMatrix();}
   function render(){
     const on=document.body.classList.contains('game')&&S.phase!=='setup'&&S.P;
@@ -717,8 +726,23 @@ const D3=(()=>{
       if(!pool[i])pool[i]=make(KINDS[i%3]);
       const o=pool[i];o.root.visible=true;
       o.root.position.set(xAt(d.x,0),-(G.yT+4-d.enter*G.H*.3),0);o.root.scale.setScalar(sc);
-      o.pivot.rotation.x=-d.tilt*1.0;
+      // spin 360 then flip the head back as the brick comes out
+      const k=d.ejT==null?9:d.ejT/(d.ejD||EJ),ease=t=>t<.5?2*t*t:1-2*(1-t)*(1-t);
+      o.body.rotation.y=-0.42+(k<.5?ease(k/.5)*Math.PI*2:0);
+      o.pivot.rotation.x=k>=.4&&k<1.15?-Math.sin(Math.PI*clamp((k-.4)/.75,0,1))*1.0:0;
     });
+    // bricks on their way out of a dispenser
+    let n=0;const v=new THREE.Vector3();
+    for(const j of S.ejects){
+      const k=clamp((S.gt-j.t0)/j.dur,0,1),u=clamp((k-.5)/.5,0,1),i=S.disp.indexOf(j.e.d);
+      const m=tab(n++);if(k<.5||i<0||!pool[i]){m.visible=false;continue;}
+      pool[i].root.updateMatrixWorld(true);pool[i].slot.getWorldPosition(v);
+      const ex=xAt(j.e.lane,0),ey=-(yAt(0)-hwAt(0)*.3),w=hwAt(0)*1.5;
+      m.visible=true;m.material.color.set(j.e.type==='g'?'#F2B705':j.e.type==='s'?'#8DA63A':j.e.col);
+      m.position.set(lerp(v.x,ex,u),lerp(v.y,ey,u*u)+Math.sin(Math.PI*u)*G.DH*.12,v.z+60);
+      m.scale.setScalar(lerp(sc*1.4,w,u));m.rotation.set((1-u)*1.2,(1-u)*-0.42,0);
+    }
+    for(let i=n;i<tabs.length;i++)tabs[i].visible=false;
     for(let i=S.disp.length;i<pool.length;i++)pool[i].root.visible=false;
     R.render(scene,cam);
   }
