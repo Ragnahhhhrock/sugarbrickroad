@@ -39,7 +39,7 @@ button{font:inherit;color:inherit}
 .row{display:flex;gap:8px}.row>*{flex:1}
 .shareb{background:#8D4FD6;box-shadow:0 5px 0 #5f2fa3;font-size:19px}.shareb:active{box-shadow:0 1px 0 #5f2fa3}
 .soc{margin-top:10px;gap:6px}.soc>*{display:grid;place-items:center;min-height:38px;border:0;border-radius:12px;font-weight:700;font-size:13px;color:#fff;text-decoration:none;cursor:pointer;font-family:inherit}
-#sX{background:#111}#sFb{background:#1877F2}#sWa{background:#25D366}#sImg{background:rgba(var(--tint),.12);color:inherit}
+#sIg{background:linear-gradient(45deg,#F58529,#DD2A7B 50%,#8134AF 80%,#515BD4)}#sFb{background:#1877F2}#sWa{background:#25D366}#sImg{background:rgba(var(--tint),.12);color:inherit}
 .how{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 10px}
 .how div{background:rgba(var(--tint),.06);border-radius:14px;padding:8px 6px;text-align:center;font-size:11.5px;font-weight:600;line-height:1.25}
 .how b{display:block;font-size:24px;line-height:1.1;margin-bottom:3px}
@@ -243,7 +243,7 @@ body.game.touch.lv1 #tapHint{display:block}
   <div id="oDaily"><div class="lbl">Today's challenge</div><ol id="dList" class="hs"></ol></div>
   <button id="oAgain" class="big">PLAY AGAIN</button>
   <button id="oShare" class="big shareb">&#128227; SHARE MY SCORE</button>
-  <div class="row soc"><a id="sX" target="_blank" rel="noopener">X</a><a id="sFb" target="_blank" rel="noopener">Facebook</a><a id="sWa" target="_blank" rel="noopener">WhatsApp</a><button id="sImg" type="button">Save pic</button></div>
+  <div class="row soc"><button id="sIg" type="button">IG Story</button><a id="sFb" target="_blank" rel="noopener">Facebook</a><a id="sWa" target="_blank" rel="noopener">WhatsApp</a><button id="sImg" type="button">Save pic</button></div>
   <button id="oMenu" class="ghost">Menu</button>
 </div></div>
 <div id="toast"></div>
@@ -1235,7 +1235,7 @@ function takeSnap(){
 // the shareable "Toothless!" game-over card, with the player's score
 const SHARE_URL='https://sugarbrickroad.com/';
 function shareText(){return `I scored ${S.score.toLocaleString()} on ${S.daily?"today's Sugar Brick Road daily challenge":'Sugar Brick Road'} - what's your score?`;}
-async function shareCard(){
+async function shareCard(story){
   const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#CFEEFF');g.addColorStop(1,'#FFC2DA');x.fillStyle=g;x.fillRect(0,0,W,H);
   for(let i=0;i<90;i++){x.save();x.translate(Math.random()*W,Math.random()*H);x.rotate(Math.random()*3);x.fillStyle=PAL[i%8];x.globalAlpha=.45;x.fillRect(-16,-6,32,12);x.restore();}
@@ -1255,8 +1255,14 @@ async function shareCard(){
   x.font='600 46px Fredoka,system-ui';x.fillText(`Level ${S.level} · ${S.eaten} bricks eaten · best combo ${S.bestCombo}`,W/2,1095);
   x.fillStyle='#8D4FD6';x.font='700 56px Fredoka,system-ui';x.fillText("What's your score?",W/2,1175);
   x.fillStyle='#E8326B';rr(x,W/2-300,1235,600,84,42);x.fill();x.fillStyle='#fff';x.font='700 48px Fredoka,system-ui';x.fillText('sugarbrickroad.com',W/2,1293);
-  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
-  return new File([blob],'sugar-brick-road-toothless.png',{type:'image/png'});
+  let outC=c;
+  if(story){ // 9:16 for Instagram Stories: the card centred on a tall candy background
+    const T=document.createElement('canvas');T.width=1080;T.height=1920;const y=T.getContext('2d');
+    const g2=y.createLinearGradient(0,0,0,1920);g2.addColorStop(0,'#CFEEFF');g2.addColorStop(1,'#FFC2DA');y.fillStyle=g2;y.fillRect(0,0,1080,1920);
+    for(let i=0;i<140;i++){y.save();y.translate(Math.random()*1080,Math.random()*1920);y.rotate(Math.random()*3);y.fillStyle=PAL[i%8];y.globalAlpha=.45;y.fillRect(-16,-6,32,12);y.restore();}
+    y.globalAlpha=1;y.drawImage(c,0,285);outC=T;}
+  const blob=await new Promise(r=>outC.toBlob(r,'image/png'));
+  return new File([blob],story?'sugar-brick-road-story.png':'sugar-brick-road-toothless.png',{type:'image/png'});
 }
 async function share(){
   ev('share',{method:'native',score:S.score});
@@ -1268,7 +1274,6 @@ async function share(){
 function saveCard(file){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();toast('Picture saved');}
 function setShareLinks(){
   const t=shareText(),u=encodeURIComponent(SHARE_URL),tt=encodeURIComponent(t);
-  $('sX').href=`https://twitter.com/intent/tweet?text=${tt}&url=${u}`;
   $('sFb').href=`https://www.facebook.com/sharer/sharer.php?u=${u}&quote=${tt}`;
   $('sWa').href=`https://wa.me/?text=${encodeURIComponent(t+' '+SHARE_URL)}`;
 }
@@ -1565,7 +1570,13 @@ $('pCal').onclick=()=>{show('pause',false);S.userPause=false;openSetup(true);};
 $('oAgain').onclick=()=>{ev('play_again',{mode:S.mode});show('over',false);if(S.mode==='face'){if(F.stream&&F.stream.active){startGame('face');}else openSetup(false);}else startGame('touch');};
 $('oMenu').onclick=goHome;
 $('oShare').onclick=share;
-[['sX','x'],['sFb','facebook'],['sWa','whatsapp']].forEach(([id,m])=>$(id).addEventListener('click',()=>ev('share',{method:m,score:S.score})));
+[['sFb','facebook'],['sWa','whatsapp']].forEach(([id,m])=>$(id).addEventListener('click',()=>ev('share',{method:m,score:S.score})));
+// Instagram has no web share link: hand the Toothless! picture to the phone's share sheet (Instagram, Stories),
+// otherwise save the picture and copy the caption so it can be posted from the Instagram app
+$('sIg').onclick=async()=>{ev('share',{method:'instagram',score:S.score});const file=await shareCard(true),cap=shareText()+' '+SHARE_URL;
+  try{await navigator.clipboard.writeText(cap);}catch(e){}
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:cap});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  saveCard(file);toast('Story picture saved. Add it to your Instagram story!');};
 $('sImg').onclick=async()=>{ev('share',{method:'save_image',score:S.score});saveCard(await shareCard());};
 document.querySelectorAll('a.coffee').forEach(a=>a.addEventListener('click',()=>ev('coffee_click')));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)togglePause(true);});
