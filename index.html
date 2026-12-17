@@ -631,7 +631,7 @@ const CAL=Object.assign({yaw0:0,thL:.12,thR:.12,jawOpen:.32,jawClose:.18},store.
 async function startCamera(){
   if(F.stream&&F.stream.active)return;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('nocam');
-  F.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:480},height:{ideal:360},frameRate:{ideal:30}}});
+  F.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:320},height:{ideal:240},frameRate:{ideal:24,max:30}}});
   video.srcObject=F.stream;await video.play().catch(()=>{});
 }
 function stopCamera(){if(F.stream){F.stream.getTracks().forEach(t=>t.stop());F.stream=null;video.srcObject=null;}}
@@ -649,8 +649,13 @@ function loadTracker(){
 }
 function detect(now){
   if(!F.ready||!F.stream||video.readyState<2)return;
+  // keep the phone cool: ~20 face checks a second, fewer if the phone is slow, none while paused or on game over
+  if(S.userPause||S.phase==='over'||document.hidden)return;
+  if(now<(F.next||0))return;
   if(video.currentTime===F.lastT)return;F.lastT=video.currentTime;
+  const t0=performance.now();
   let r;try{r=F.lm.detectForVideo(video,now);}catch(e){return;}
+  F.cost=lerp(F.cost||15,performance.now()-t0,.1);F.next=now+(F.cost>22?66:48);
   if(!r||!r.faceLandmarks||!r.faceLandmarks.length)return;
   const L=r.faceLandmarks[0];
   const nx=1-L[1].x,ax=1-L[234].x,bx=1-L[454].x,w=Math.abs(bx-ax)||1e-3;
@@ -1392,8 +1397,8 @@ function setupTick(now,dt){
 const D3=(()=>{
   const THREE=window.THREE;if(!THREE)return null;
   const c3=document.createElement('canvas');c3.id='c3';document.body.insertBefore(c3,cv.nextSibling);
-  let R;try{R=new THREE.WebGLRenderer({canvas:c3,antialias:true,alpha:true});}catch(e){c3.remove();return null;}
-  R.setClearColor(0x000000,0);R.setPixelRatio(Math.min(2,devicePixelRatio||1));
+  let R;try{R=new THREE.WebGLRenderer({canvas:c3,antialias:(devicePixelRatio||1)<1.5,alpha:true,powerPreference:'low-power'});}catch(e){c3.remove();return null;}
+  R.setClearColor(0x000000,0);R.setPixelRatio(Math.min(1.5,devicePixelRatio||1));
   const scene=new THREE.Scene(),cam=new THREE.OrthographicCamera(0,1,0,-1,-2000,2000);
   scene.add(new THREE.HemisphereLight(0xffffff,0xd9c3a8,0.75));
   const sun=new THREE.DirectionalLight(0xffffff,0.8);sun.position.set(0.4,0.8,1);scene.add(sun);
@@ -1533,8 +1538,10 @@ const D3=(()=>{
 
 /* ---------- main loop ---------- */
 let last=performance.now();
+let lastF=0;
 function frame(now){
-  try{frameBody(now);}catch(e){console.error(e);}
+  // cap at ~60fps (120Hz phones would otherwise draw twice as often and heat up)
+  if(now-lastF>=14){lastF=now;try{frameBody(now);}catch(e){console.error(e);}}
   requestAnimationFrame(frame);
 }
 function frameBody(now){
