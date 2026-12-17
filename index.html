@@ -387,6 +387,13 @@ function themeFor(level){return (level-1)%THEMES.length;}
 /* ---------- depth: parallax props, a cheering crowd by the dispensers, and air particles ---------- */
 const LANE_COL={'-1':'#FF3B4E',0:'#FF8A1C',1:'#FFD21F',2:'#33CC66',3:'#2E8BFF'};
 function laneCol(l){return LANE_COL[l]||'#FF6FB0';}
+const BRICK_COLS=['#E8326B','#FFD426','#58C2AE','#8D4FD6','#FF8A1C','#FF6FB0','#6CC23C','#4AA8FF','#FFFFFF','#7FE0FF'];
+function brickCol(l){ // any candy colour that clearly differs from the belt underneath
+  if(isSpec(l))return pick(['#FFFFFF','#FF6FB0','#8D4FD6','#7FE0FF']);
+  const h=laneCol(l),n=parseInt(h.slice(1),16),c=[n>>16,n>>8&255,n&255];
+  const ok=BRICK_COLS.filter(x=>{const m=parseInt(x.slice(1),16),d=[m>>16,m>>8&255,m&255];return Math.hypot(d[0]-c[0],d[1]-c[1],d[2]-c[2])>150;});
+  return pick(ok);
+}
 const SPEC=['#FF3B4E','#FF8A1C','#FFD21F','#33CC66','#2E8BFF','#5B5BFF','#A24BFF'];
 // from level 2 some conveyors are a full rainbow spectrum, striped down their length
 function isSpec(l){return S.level>=2&&((l+S.level)%3+3)%3===0;}
@@ -661,6 +668,13 @@ function params(L){
 }
 const LVTXT=['','Face the centre conveyor','New conveyor on the right!','Three conveyors! Turn left and right','A second dispenser joins in','Sour bricks! Keep your mouth shut','Three dispensers!','Faster!','A 4th conveyor! Slight turn or big turn right','Faster!','Faster!','Five conveyors! Slight turns and big turns','Faster!'];
 const DCOL=['#E8326B','#8D4FD6','#4AA8FF'];
+const CAST0=['santa','snowman','horse'],UNLOCK={3:['robo','Robo'],5:['penguin','Penguin'],7:['pumpkin','Pumpkin'],9:['bunny','Bunny'],11:['dino','Dino']};
+function castFor(L,nd){
+  const roster=CAST0.concat(Object.keys(UNLOCK).filter(k=>+k<=L).map(k=>UNLOCK[k][0])),out=[];
+  if(UNLOCK[L])out.push(UNLOCK[L][0]);
+  for(let i=0;out.length<nd&&i<roster.length;i++){const k=roster[(roster.length-1-i+L*2)%roster.length];if(!out.includes(k))out.push(k);}
+  return out;
+}
 
 function newGame(){
   Object.assign(S,{rev:{},scroll:{},slowT:0,revT:0,cheer:null,cheerCool:0,firstEat:false,gt:0,level:0,score:0,combo:0,bestCombo:0,eaten:0,gold:0,teeth:5,bricks:[],plan:[],disp:[],parts:[],pops:[],ejects:[],snap:false,userPause:false,faceLost:false,facing:1,faceX:1});
@@ -679,14 +693,14 @@ function nextLevel(){
   while(S.disp.length<nd){const i=S.disp.length;const ln=own[i][own[i].length-1];S.disp.push({x:ln,planLane:ln,planT:S.gt,tilt:0,enter:1,col:DCOL[i],stock:9+i*4});}
   S.disp.forEach((d,i)=>{d.own=own[i];d.home=own[i].includes(1)?1:own[i][Math.floor((own[i].length-1)/2)];d.planT=Math.max(d.planT,S.gt);if(!d.own.includes(d.planLane)){d.planLane=d.home;d.planT=S.gt+0.6;}});
   const ti=themeFor(S.level);if(ti!==S.theme){S.prevTheme=S.theme;S.theme=ti;S.wipe=0;}
-  S.disp.forEach(d=>d.danceT=0);
+  {const cast=castFor(S.level,S.disp.length);S.disp.forEach((d,i)=>{d.kind=cast[i];d.danceT=0;});}
   // a new conveyor: zoom out and conjure it out of thin air
   const old=S.prevLanes||[1],add=S.P.lanes.filter(l=>!old.includes(l));S.prevLanes=S.P.lanes.slice();
   if(S.level>1&&add.length){S.viewFrom={lc:V.lc,z:V.z};S.viewTo={lc:lcFor(S.P.lanes),z:zFor(S.P.lanes)};S.viewT=0;S.appear={};add.forEach(l=>S.appear[l]=0);S.revealDone=false;}
   else{V.lc=lcFor(S.P.lanes);V.z=zFor(S.P.lanes);}
   S.phase='banner';S.bannerT=2.4;
   $('bnT').textContent='LEVEL '+S.level;$('bnN').textContent=THEMES[S.theme].name;$('bnP').textContent=LVTXT[Math.min(S.level,LVTXT.length-1)];
-  $('bnI').textContent=(INTRO[S.level]||[]).map(x=>x[1]).join(' · ');
+  $('bnI').textContent=(UNLOCK[S.level]?['NEW DISPENSER: '+UNLOCK[S.level][1]+'!']:[]).concat((INTRO[S.level]||[]).map(x=>x[1])).join(' · ');
   $('banner').style.display='block';
   if(S.level>1){SFX.lvl();cheer('level',true);}
   document.body.classList.toggle('lv1',S.level===1);
@@ -869,7 +883,7 @@ function schedule(){
     const from=Math.abs(best.planLane-lane)===1&&best.own.includes(best.planLane)&&Math.random()<.55?best.planLane:null;
     best.planLane=from??lane;best.planT=s;
     useStock(best,s);
-    S.plan.push({s,lane,from,d:best,type,tr,col:type==='n'?(isSpec(lane)?'spec':laneCol(lane)):type==='gb'?pick(['#FF4F6D','#FFD426','#58C2AE','#FF8A1C','#8D4FD6']):null});
+    S.plan.push({s,lane,from,d:best,type,tr,col:type==='n'?brickCol(lane):type==='gb'?pick(['#FF4F6D','#FFD426','#58C2AE','#FF8A1C','#8D4FD6']):null});
     S.lastArrival=s+0.9*tr;S.lastS=s;S.prevLane=lane;S.quota--;
   }
 }
@@ -1297,6 +1311,34 @@ const D3=(()=>{
     const tail=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.75,0.12),scarf);tail.position.set(0.55,0.0,1.15);tail.rotation.z=0.25;head.add(tail);
     const cyl=(rt,rb,h,y,m)=>{const c=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,28),m);c.position.set(0,y,0.15);c.rotation.x=-0.12;head.add(c);};
     cyl(1.05,1.05,0.12,2.5,coal);cyl(0.66,0.7,1.15,3.1,coal);cyl(0.72,0.72,0.24,2.7,scarf);sph(0.14,M(0x33aa55,.6),0.45,2.85,0.75);}},
+    robo:{stem:0x4AA8FF,build(sph,head,plate){const steel=M(0xd5dde6,.35,.15),dark=M(0x2b3440,.5),yel=M(0xFFD426,.4),wht=M(0xffffff,.3);plate(steel);
+      const box=new THREE.Mesh(new THREE.BoxGeometry(2.0,1.7,1.8),steel);box.position.set(0,1.3,.3);head.add(box);
+      [-1,1].forEach(s=>{const e=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.1,24),wht);e.rotation.x=Math.PI/2;e.position.set(s*.45,1.55,1.22);head.add(e);sph(.15,dark,s*.45,1.55,1.28,1,1,.5);
+        const b=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.3,16),yel);b.rotation.z=Math.PI/2;b.position.set(s*1.1,1.3,.3);head.add(b);});
+      const g=new THREE.Mesh(new THREE.BoxGeometry(1.0,.32,.06),dark);g.position.set(0,.85,1.21);head.add(g);
+      [-.3,0,.3].forEach(x=>{const l=new THREE.Mesh(new THREE.BoxGeometry(.08,.24,.08),M(0x58C2AE,.4));l.position.set(x,.85,1.24);head.add(l);});
+      const an=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.7,8),steel);an.position.set(0,2.45,.3);head.add(an);sph(.18,M(0xE8326B,.35),0,2.85,.3);}},
+    penguin:{stem:0x2F6FD6,build(sph,head,plate){const blk=M(0x24252b,.45),wht=M(0xf8f8f8,.6),org=M(0xff9a1f,.45);plate(blk);
+      sph(1.2,blk,0,1.5,.3,1,1,.95);sph(.95,wht,0,1.35,1.0,1.05,.9,.6);
+      [-1,1].forEach(s=>{sph(.13,blk,s*.33,1.6,1.5,1,1.15,.6);sph(.045,wht,s*.33-.04,1.66,1.58);sph(.14,M(0xff9fb2,.7),s*.55,1.25,1.4,1,.7,.5);});
+      const bk=new THREE.Mesh(new THREE.ConeGeometry(.22,.5,16),org);bk.rotation.x=Math.PI/2;bk.position.set(0,1.3,1.75);head.add(bk);
+      sph(.25,M(0xE8326B,.5),0,2.75,.2);const band=new THREE.Mesh(new THREE.TorusGeometry(.95,.12,10,32),M(0xE8326B,.5));band.rotation.x=Math.PI/2;band.position.set(0,2.2,.3);head.add(band);}},
+    pumpkin:{stem:0x8D4FD6,build(sph,head,plate){plate(M(0x3a7a2a,.5));
+      const c=document.createElement('canvas');c.width=1024;c.height=512;const x=c.getContext('2d');x.fillStyle='#FF8A1C';x.fillRect(0,0,1024,512);
+      x.strokeStyle='rgba(170,60,0,.35)';x.lineWidth=10;for(let i=0;i<16;i++){x.beginPath();x.moveTo(i*64+32,0);x.lineTo(i*64+32,512);x.stroke();}
+      x.fillStyle='#3B1A08';[-1,1].forEach(s=>{x.beginPath();x.moveTo(256+s*70-40,230);x.lineTo(256+s*70+40,230);x.lineTo(256+s*70,160);x.closePath();x.fill();});
+      x.beginPath();x.moveTo(170,290);x.quadraticCurveTo(256,370,342,290);x.lineTo(320,300);x.lineTo(305,280);x.lineTo(285,305);x.lineTo(256,285);x.lineTo(227,305);x.lineTo(207,280);x.lineTo(192,300);x.closePath();x.fill();
+      const m=new THREE.Mesh(new THREE.SphereGeometry(1.25,48,32),new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(c),roughness:.45}));m.position.set(0,1.45,.3);m.scale.set(1.15,.9,1);head.add(m);
+      const st=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,.5,10),M(0x6b4a1f,.7));st.position.set(0,2.65,.3);st.rotation.z=.2;head.add(st);sph(.25,M(0x6CC23C,.5),.3,2.55,.3,1.4,.35,.8);}},
+    bunny:{stem:0xC9A0FF,build(sph,head,plate){const fur=M(0xfdf8f4,.7),pink=M(0xff9fb2,.6);plate(pink);
+      sph(1.1,fur,0,1.45,.35,1.05,1,.95);[-1,1].forEach(s=>{const e=sph(.3,fur,s*.42,3.0,.1,1,3.2,.6);e.rotation.z=-s*.12;const i=sph(.18,pink,s*.42,3.0,.25,1,2.8,.3);i.rotation.z=-s*.12;
+        sph(.12,M(0x2a1a1a,.4),s*.38,1.65,1.25,1,1.15,.6);sph(.16,pink,s*.62,1.3,1.15,1,.7,.5);});
+      sph(.14,pink,0,1.38,1.35,1.2,.9,.8);const t=new THREE.Mesh(new THREE.BoxGeometry(.3,.22,.08),M(0xffffff,.3));t.position.set(0,1.05,1.32);head.add(t);}},
+    dino:{stem:0xFF8A1C,build(sph,head,plate){const g=M(0x6CC23C,.5),lg=M(0x9be07a,.5),y=M(0xFFD426,.4),w=M(0xffffff,.4),b=M(0x1a1a1a,.4);plate(g);
+      sph(1.0,g,0,1.65,0,1,1,1.1);sph(.82,g,0,1.25,.85,1.1,.8,1.15);sph(.6,lg,0,1.0,1.1,1.1,.45,1.0);
+      [-1,1].forEach(s=>{sph(.26,w,s*.45,2.25,.6);sph(.12,b,s*.45,2.27,.82);sph(.05,b,s*.18,1.4,1.78);});
+      for(let i=0;i<4;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(.2-i*.02,.45,10),y);c.position.set(0,2.6-i*.35,-.2-i*.3);c.rotation.x=-.4-i*.35;head.add(c);}
+      [-.35,-.12,.12,.35].forEach(x=>{const t=new THREE.Mesh(new THREE.ConeGeometry(.07,.18,6),w);t.rotation.x=Math.PI;t.position.set(x,.98,1.68);head.add(t);});}},
     horse:{stem:0xf27fb0,build(sph,head,plate){const coat=M(0xd9983f,.55),mane=M(0xf1dfa6,.7),nosec=M(0xbdb4a6,.55);plate(coat);
       sph(1.0,coat,0,0.95,-0.15,0.95,1.1,1.0);sph(0.88,coat,0,1.75,0.3,1,1.02,1.0);const mz=sph(0.56,coat,0,1.4,1.15,0.9,0.85,1.3);mz.rotation.x=0.25;sph(0.34,nosec,0,1.25,1.85,1,0.85,0.8);
       [-1,1].forEach(s=>{sph(0.075,black,s*0.62,1.95,0.85,0.8,1,0.6);sph(0.05,black,s*0.14,1.27,2.13,1,1,0.6);const ear=new THREE.Mesh(new THREE.ConeGeometry(0.2,0.6,12),coat);ear.position.set(s*0.5,2.75,0.1);ear.rotation.z=-s*0.15;head.add(ear);});
@@ -1331,7 +1373,8 @@ const D3=(()=>{
     roll.visible=false;body.add(roll);
     scene.add(root);return{root,body,pivot,slot,roll};
   }
-  const KINDS=['santa','snowman','horse'],pool=[],tabs=[];
+  const KINDS=['santa','snowman','horse','robo','penguin','pumpkin','bunny','dino'],models={},tabs=[];
+  const modelOf=d=>{const k=d.kind||'santa';return models[k]||(models[k]=make(k));};
   const TG=(()=>{const w=1,h=.56,r=.2,s=new THREE.Shape();s.moveTo(-w/2+r,-h/2);s.lineTo(w/2-r,-h/2);s.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);s.lineTo(w/2,h/2-r);s.quadraticCurveTo(w/2,h/2,w/2-r,h/2);s.lineTo(-w/2+r,h/2);s.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);s.lineTo(-w/2,-h/2+r);s.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);
     const g=new THREE.ExtrudeGeometry(s,{depth:.3,bevelEnabled:true,bevelThickness:.06,bevelSize:.05,bevelSegments:2,curveSegments:6});g.center();return g;})();
   function tab(i){if(!tabs[i]){tabs[i]=new THREE.Mesh(TG,M(0xffffff,.35));scene.add(tabs[i]);}return tabs[i];}
@@ -1341,8 +1384,7 @@ const D3=(()=>{
     c3.style.display=on?'block':'none';if(!on)return;
     const sc=G.DH*1.0/12*Math.min(1,Math.sqrt(V.z));
     S.disp.forEach((d,i)=>{
-      if(!pool[i])pool[i]=make(KINDS[i%3]);
-      const o=pool[i];o.root.visible=true;
+      const o=modelOf(d);o.root.visible=true;
       o.root.position.set(xAt(d.x,0),-(G.yT+4-d.enter*G.H*.3),0);o.root.scale.setScalar(sc);
       // spin 360 then flip the head back as the brick comes out
       const k=d.ejT==null?9:d.ejT/(d.ejD||EJ),ease=t=>t<.5?2*t*t:1-2*(1-t)*(1-t);
@@ -1369,15 +1411,15 @@ const D3=(()=>{
     let n=0;const v=new THREE.Vector3();
     for(const j of S.ejects){
       const k=clamp((S.gt-j.t0)/j.dur,0,1),u=clamp((k-.5)/.5,0,1),i=S.disp.indexOf(j.e.d);
-      const m=tab(n++);if(k<.5||i<0||!pool[i]){m.visible=false;continue;}
-      pool[i].root.updateMatrixWorld(true);pool[i].slot.getWorldPosition(v);
+      const m=tab(n++);if(k<.5||i<0){m.visible=false;continue;}const o=modelOf(S.disp[i]);
+      o.root.updateMatrixWorld(true);o.slot.getWorldPosition(v);
       const ex=xAt(j.e.lane,0),ey=-(yAt(0)-hwAt(0)*.3),w=hwAt(0)*1.5;
       m.visible=true;m.material.color.set(j.e.type==='g'?'#F2B705':j.e.type==='s'?'#8DA63A':j.e.col==='spec'?SPEC[(j.e.lane+9)%7]:j.e.col||(ITEMS[j.e.type]&&ITEMS[j.e.type].col)||'#FFFFFF');
       m.position.set(lerp(v.x,ex,u),lerp(v.y,ey,u*u)+Math.sin(Math.PI*u)*G.DH*.12,v.z+60);
       {const q=lerp(sc*1.4,w,u),lg=!ITEMS[j.e.type];m.scale.set(q*(lg?1.4:1),q*(lg?.5:1),q);}m.rotation.set((1-u)*1.2,(1-u)*-0.42,0);
     }
     for(let i=n;i<tabs.length;i++)tabs[i].visible=false;
-    for(let i=S.disp.length;i<pool.length;i++)pool[i].root.visible=false;
+    const used=new Set(S.disp.map(d=>d.kind||'santa'));for(const k in models)if(!used.has(k))models[k].root.visible=false;
     R.render(scene,cam);
   }
   return{resize:resize3,render,KINDS,STEMS:KINDS.map(k=>'#'+HEADS[k].stem.toString(16).padStart(6,'0'))};
