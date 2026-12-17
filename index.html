@@ -545,6 +545,18 @@ const SFX={
   tooth(){tone(1900,.06,'square',.06);tone(1400,.1,'square',.05,null,.07);},
   pop(){tone(620,.05,'sine',.05,900);},
   lvl(){[523,659,784,1047].forEach((f,i)=>tone(f,.2,'triangle',.14,null,i*.09));},
+  // a crowd shouting "YAY!": lots of voices gliding through y-ay-ee formants, plus clapping
+  crowd(){if(!AC)return;const t0=AC.currentTime+.05,out=AC.createGain();out.gain.value=.5;out.connect(AC.destination);
+    for(let i=0;i<16;i++){const st=t0+Math.random()*.18,f0=(Math.random()<.5?170:280)*(.85+Math.random()*.4),dur=.55+Math.random()*.35;
+      const o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(f0*.9,st);o.frequency.linearRampToValueAtTime(f0*1.35,st+.12);o.frequency.linearRampToValueAtTime(f0*1.1,st+dur);
+      const v=AC.createOscillator(),vg=AC.createGain();v.frequency.value=5+Math.random()*2;vg.gain.value=f0*.02;v.connect(vg).connect(o.frequency);
+      const f1=AC.createBiquadFilter(),f2=AC.createBiquadFilter();f1.type=f2.type='bandpass';f1.Q.value=6;f2.Q.value=9;
+      f1.frequency.setValueAtTime(320,st);f1.frequency.linearRampToValueAtTime(620,st+.12);f1.frequency.linearRampToValueAtTime(340,st+dur);
+      f2.frequency.setValueAtTime(2250,st);f2.frequency.linearRampToValueAtTime(1800,st+.12);f2.frequency.linearRampToValueAtTime(2400,st+dur);
+      const g=AC.createGain();g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(.09,st+.06);g.gain.setValueAtTime(.09,st+dur*.6);g.gain.exponentialRampToValueAtTime(.001,st+dur);
+      o.connect(f1).connect(g);o.connect(f2).connect(g);g.connect(out);o.start(st);v.start(st);o.stop(st+dur+.05);v.stop(st+dur+.05);}
+    for(let i=0;i<34;i++){const st=t0+.1+Math.random()*1.3,n=Math.floor(AC.sampleRate*.03),buf=AC.createBuffer(1,n,AC.sampleRate),c=buf.getChannelData(0);for(let k=0;k<n;k++)c[k]=(Math.random()*2-1)*Math.pow(1-k/n,3);
+      const sN=AC.createBufferSource();sN.buffer=buf;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1200+Math.random()*1400;bp.Q.value=1.2;const g=AC.createGain();g.gain.value=.25*Math.random()+.1;sN.connect(bp).connect(g).connect(out);sN.start(st);}},
   over(){[392,330,262,196].forEach((f,i)=>tone(f,.3,'triangle',.14,null,i*.16));},
   tick(){tone(1200,.04,'sine',.07);},
   yay(){[784,988,1319].forEach((f,i)=>tone(f,.12,'triangle',.07,null,i*.07));},
@@ -707,7 +719,7 @@ function nextLevel(){
   $('bnT').textContent='LEVEL '+S.level;$('bnN').textContent=THEMES[S.theme].name;$('bnP').textContent=LVTXT[Math.min(S.level,LVTXT.length-1)];
   $('bnI').textContent=(UNLOCK[S.level]?['NEW DISPENSER: '+UNLOCK[S.level][1]+'!']:[]).concat((INTRO[S.level]||[]).map(x=>x[1])).join(' · ');
   $('banner').style.display='block';
-  if(S.level>1){SFX.lvl();cheer('level',true);}
+  if(S.level>1){SFX.lvl();SFX.crowd();cheer('level',true);confetti();S.hype=1.6;}
   document.body.classList.toggle('lv1',S.level===1);
   updateHud();
 }
@@ -988,10 +1000,17 @@ function comboSparkle(x,y,c){
     SFX.gold();
   }
 }
+// level-up confetti: two cannons from the bottom corners and a shower from the top
+function confetti(){
+  const C=['#E8326B','#FFD426','#58C2AE','#8D4FD6','#FF8A1C','#FF6FB0','#6CC23C','#4AA8FF','#FFFFFF'];
+  for(const side of[-1,1])for(let i=0;i<55;i++){const a=-Math.PI/2+side*(.25+Math.random()*.45),v=700+Math.random()*650;
+    S.parts.push({x:side<0?0:G.W,y:G.H*.82,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:2.2+Math.random()*1.4,c:C[i%9],s:6+Math.random()*7,conf:1,rot:Math.random()*6,vr:(Math.random()-.5)*16,g:900});}
+  for(let i=0;i<60;i++)S.parts.push({x:Math.random()*G.W,y:-20-Math.random()*G.H*.4,vx:(Math.random()-.5)*60,vy:80+Math.random()*120,l:2.6+Math.random()*1.2,c:C[i%9],s:6+Math.random()*6,conf:1,rot:Math.random()*6,vr:(Math.random()-.5)*14,g:120});
+}
 function burst(x,y,col,n){for(let i=0;i<n;i++){const a=rnd(0,Math.PI*2),v=rnd(80,260);S.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-80,l:rnd(.4,.8),c:col,s:rnd(2,5)});}}
 function addPop(x,y,t,c,big){S.pops.push({x,y,t,c,l:big?1.4:.9,big:!!big});}
 function fx(dt){
-  for(const p of S.parts){p.l-=dt;p.vy+=(p.g==null?600:p.g)*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.star){p.rot+=p.vr*dt;p.vx*=1-2*dt;}}
+  for(const p of S.parts){p.l-=dt;p.vy+=(p.g==null?600:p.g)*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.star){p.rot+=p.vr*dt;p.vx*=1-2*dt;}if(p.conf){p.rot+=p.vr*dt;p.vx*=1-1.6*dt;if(p.vy>170)p.vy=170;p.vx+=Math.sin(p.rot*1.3)*40*dt;}}
   S.parts=S.parts.filter(p=>p.l>0);
   for(const p of S.pops){p.l-=dt;p.y-=40*dt;}S.pops=S.pops.filter(p=>p.l>0);
   for(const b of S.bricks){
@@ -1159,7 +1178,8 @@ function draw(){
     else if(b.st==='eat'){const m=mouthPos(),t=b.et/.14;drawThing(b,lerp(b.ex,m.x,t),lerp(b.ey,m.y,t),hwAt(1)*1.5*(1-t*.8),0,1-t*.5);}
   }
   for(const p of S.parts){ctx.globalAlpha=Math.min(1,p.l*2);
-    if(p.star){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);const tw=.75+.25*Math.sin(p.l*30);sparkle(ctx,0,0,p.s*tw,p.c);ctx.restore();}
+    if(p.conf){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.scale(1,Math.cos(p.rot*2));ctx.fillStyle=p.c;ctx.fillRect(-p.s/2,-p.s*.3,p.s,p.s*.6);ctx.restore();}
+    else if(p.star){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);const tw=.75+.25*Math.sin(p.l*30);sparkle(ctx,0,0,p.s*tw,p.c);ctx.restore();}
     else{ctx.fillStyle=p.c;ctx.fillRect(p.x-p.s/2,p.y-p.s/2,p.s,p.s);}}
   // a sparkling halo round the mouth while a chain is going
   if(S.combo>=5&&S.phase==='play'){const m=mouthPos(),k=Math.min(10,2+Math.floor(S.combo/5)*2);ctx.globalAlpha=1;
