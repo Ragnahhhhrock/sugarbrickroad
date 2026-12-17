@@ -111,7 +111,7 @@ body.game.touch.lv1 #tapHint{display:block}
     <div><b>😮</b>Open your mouth to eat the brick</div>
     <div><b>🦷</b>Miss a brick and lose a tooth</div>
   </div>
-  <div class="lbl">Top scores</div>
+  <div class="lbl">Top scores · all players</div>
   <ol id="hsList" class="hs"></ol>
   <button id="bCam" class="big">PLAY</button>
   <button id="bTouch" class="ghost">No camera? Play with taps</button>
@@ -316,8 +316,15 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.
 const HSK='sbr-road-scores';
 function hsLoad(){const a=store.get(HSK,[]);return Array.isArray(a)?a.filter(x=>x&&typeof x.score==='number'):[];}
 function nameGet(){try{return localStorage.getItem('sbr-name')||'Player';}catch(e){return 'Player';}}
-function renderHs(el,meIdx){const a=hsLoad();el.innerHTML='';if(!a.length){el.innerHTML='<li class="none">No scores yet. Be the first!</li>';return;}
-  a.slice(0,5).forEach((s,i)=>{const li=document.createElement('li');if(i===meIdx)li.className='me';const n=document.createElement('span');n.textContent=s.name;const l=document.createElement('small');l.textContent='Lv '+s.level;const b=document.createElement('b');b.textContent=s.score.toLocaleString();li.append(n,l,b);el.appendChild(li);});}
+// top scores: the shared online table for every player on every device, with this device's list as a fallback
+const GK='sbr-road-global',MINE='sbr-road-mine';
+function hsDraw(el,list,mine){el.innerHTML='';if(!list.length){el.innerHTML='<li class="none">No scores yet. Be the first!</li>';return;}
+  list.slice(0,5).forEach(s=>{const li=document.createElement('li');if(mine&&s.id&&mine.includes(s.id))li.className='me';const n=document.createElement('span');n.textContent=s.name;const l=document.createElement('small');l.textContent='Lv '+s.level;const b=document.createElement('b');b.textContent=s.score.toLocaleString();li.append(n,l,b);el.appendChild(li);});}
+function renderHs(el){
+  const mine=store.get(MINE,[]),cached=store.get(GK,null);
+  hsDraw(el,cached||hsLoad(),mine);
+  fetch('/api/scores?limit=5',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(j=>{if(!j||!Array.isArray(j.scores))return;store.set(GK,j.scores);hsDraw(el,j.scores,store.get(MINE,[]));}).catch(()=>{});
+}
 
 /* ---------- audio ---------- */
 let AC=null;
@@ -804,7 +811,7 @@ function showOver(){
   $('oScore').textContent=S.score.toLocaleString();$('oLvl').textContent=S.level;$('oEat').textContent=S.eaten;$('oCombo').textContent=S.bestCombo;$('oGold').textContent=S.gold;
   $('oName').value=nameGet();
   const a=hsLoad(),best=a.length?a[0].score:0;
-  $('oNew').textContent=S.score>0&&S.score>best?'NEW HIGH SCORE!':'';
+  $('oNew').textContent=S.score>0&&S.score>best?'NEW PERSONAL BEST!':'';
   if(S.snap){$('snapImg').src=snapCv.toDataURL('image/jpeg',.85);$('snapImg').style.display='block';}else $('snapImg').style.display='none';
   saveScore();show('over',true);
 }
@@ -812,9 +819,16 @@ function saveScore(){
   if(S.score<=0)return;
   const a=hsLoad();const e={name:($('oName').value||'Player').slice(0,14),score:S.score,level:S.level,t:Date.now()};S.hsEntry=e;
   a.push(e);a.sort((x,y)=>y.score-x.score);store.set(HSK,a.slice(0,20));
+  const dev=matchMedia('(pointer:coarse)').matches?'mobile':'desktop';
+  fetch('/api/scores',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:e.name,score:S.score,level:S.level,eaten:S.eaten,device:dev})})
+    .then(r=>r.ok?r.json():Promise.reject()).then(j=>{if(!j||!j.id)return;e.gid=j.id;e.tok=j.token;const m=store.get(MINE,[]);m.push(j.id);store.set(MINE,m.slice(-50));
+      if(S.hsEntry===e){const nw=$('oNew');nw.textContent=(nw.textContent?nw.textContent+' · ':'')+'WORLD RANK #'+j.rank;}
+      if(e.pendingName)renameScore(e);}).catch(()=>{});
 }
+function renameScore(e){if(!e.gid){e.pendingName=true;return;}e.pendingName=false;
+  fetch('/api/scores',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:e.gid,token:e.tok,name:e.name})}).catch(()=>{});}
 $('oName').addEventListener('change',()=>{const v=($('oName').value||'Player').trim().slice(0,14)||'Player';try{localStorage.setItem('sbr-name',v);}catch(e){}
-  if(S.hsEntry){const a=hsLoad();const m=a.find(x=>x.t===S.hsEntry.t&&x.score===S.hsEntry.score);if(m){m.name=v;store.set(HSK,a);}}});
+  if(S.hsEntry){const a=hsLoad();const m=a.find(x=>x.t===S.hsEntry.t&&x.score===S.hsEntry.score);if(m){m.name=v;store.set(HSK,a);}S.hsEntry.name=v;renameScore(S.hsEntry);}});
 
 /* ---------- camera setup + calibration ---------- */
 const SU={step:0,t:0,acc:[],min:0,max:0,jmax:0,jbase:0,full:true};

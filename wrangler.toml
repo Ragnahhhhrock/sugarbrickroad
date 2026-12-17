@@ -1,0 +1,8 @@
+name = "sugarbrickroad"
+pages_build_output_dir = "."
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sugarbrickroad-scores"
+database_id = "f76a115b-7865-4c98-8259-c6e67d695dbc"
