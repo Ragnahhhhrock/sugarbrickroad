@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Dispenser lab – Sugar Brick Road</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Sugar Brick design system (see /DESIGN.md) */
+:root{--ink:#3B2320;--cream:#FFF6EA;--straw:#E8326B;--straw-d:#B81E4E;--lemon:#FFD426;--mint:#58C2AE;--grape:#8D4FD6;--sky:#CFEEFF;--head:"Fredoka","Trebuchet MS",system-ui,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--sky);color:var(--ink);font:500 14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{background:#CFEEFF url(/splash.svg) center top/cover fixed no-repeat;min-height:100vh;padding:calc(env(safe-area-inset-top) + 14px) 12px calc(env(safe-area-inset-bottom) + 24px)}
+.wrap{max-width:1180px;margin:0 auto}
+header{background:rgba(255,246,234,.95);border-radius:22px;padding:14px 16px;box-shadow:0 10px 30px rgba(59,35,32,.2);text-align:center}
+h1{font-family:var(--head);margin:0;font-size:32px;line-height:1;color:var(--straw);text-shadow:3px 3px 0 var(--lemon)}
+.sub{margin:6px 0 10px;opacity:.85}
+.chips,.ctrl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.chips{margin-bottom:10px}
+.chip{border:0;border-radius:999px;padding:8px 16px;font:600 16px var(--head);background:rgba(59,35,32,.08);color:var(--ink);cursor:pointer}
+.chip.on{background:var(--straw);color:#fff;box-shadow:0 4px 0 var(--straw-d)}
+.bb{border:0;border-radius:14px;padding:9px 14px;font:700 15px var(--head);color:#fff;cursor:pointer;box-shadow:0 4px 0 var(--d);background:var(--c);--c:var(--straw);--d:var(--straw-d)}
+.bb:active{transform:translateY(3px);box-shadow:0 1px 0 var(--d)}
+.bb.mint{--c:#58C2AE;--d:#3a907f}.bb.grape{--c:#8D4FD6;--d:#6532a4}.bb.lemon{--c:#FFD426;--d:#c9a40a;color:var(--ink)}
+.bb.off{--c:#bdb2a8;--d:#8f857c}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+@media (max-width:980px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:420px){.grid{gap:8px}.card .bb{padding:7px 8px;font-size:13px}}
+.card{background:rgba(255,246,234,.96);border-radius:20px;box-shadow:0 8px 22px rgba(59,35,32,.18);overflow:hidden;display:flex;flex-direction:column;position:relative}
+.card.cur{outline:4px solid var(--lemon)}
+.stage{position:relative;aspect-ratio:3/4;background:linear-gradient(#CFEEFF 0%,#EAF8FF 62%,#ffe3ee 62.2%,#ffd3e3 100%);touch-action:pan-y;cursor:grab}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.badge{position:absolute;top:8px;left:8px;background:var(--lemon);color:var(--ink);font:700 12px var(--head);padding:3px 9px;border-radius:999px;z-index:2;letter-spacing:.02em}
+.badge.alt{background:#fff}
+.info{padding:10px 12px 12px}
+.info h2{font-family:var(--head);margin:0;font-size:21px;color:var(--straw)}
+.info p{margin:4px 0 10px;font-size:13px;opacity:.85;min-height:3.9em}
+.info .ctrl{justify-content:flex-start;gap:6px}
+.note{margin:14px auto 0;max-width:720px;text-align:center;background:rgba(255,246,234,.9);border-radius:16px;padding:10px 14px;font-size:13px}
+#err{display:none;color:var(--straw-d);font-weight:700;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Dispenser lab</h1>
+  <div class="sub">The current 3D dispensers next to three new designs. Drag a dispenser to turn it.</div>
+  <div class="chips" id="chips"></div>
+  <div class="ctrl">
+    <button class="bb" data-all="dispense">Dispense all</button>
+    <button class="bb grape" data-all="dance">Level-up dance</button>
+    <button class="bb mint" data-all="refill">Refill</button>
+    <button class="bb lemon" id="auto">Auto-play: on</button>
+  </div>
+  <div id="err">3D isn't available in this browser.</div>
+</header>
+<div class="grid" id="grid"></div>
+<div class="note">Each design reuses the same three heads, so only the body and the animation change. Auto-play runs dispense, dispense, dance, dispense, refill on a loop, all four in sync.</div>
+</div>
+<script src="/vendor/three.min.js"></script>
+<script>
+(()=>{
+const THREE=window.THREE;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=t=>t<.5?2*t*t:1-2*(1-t)*(1-t),outBack=t=>{const c=1.7;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2);};
+const seg=(k,a,b)=>clamp((k-a)/(b-a),0,1);
+const BRICKS=['#E8326B','#FFD426','#58C2AE','#8D4FD6','#FF8A1C','#FF6FB0','#6CC23C','#4AA8FF'];
+const rc=()=>BRICKS[Math.random()*BRICKS.length|0];
+const M=(c,r=.55,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+
+/* ---- heads: same models as the live game ---- */
+const skin=M(0xf2b79b,.6),white=M(0xf6f3ec,.9),red=M(0xd4222b,.55),black=M(0x1a1a1a,.4);
+function smileyTex(){const c=document.createElement('canvas');c.width=1024;c.height=512;const x=c.getContext('2d'),cx=256,cy=256;
+  x.fillStyle='#ffd91a';x.fillRect(0,0,1024,512);x.lineWidth=5;x.strokeStyle='#222';
+  [-1,1].forEach(s=>{const ex=cx+s*62,ey=cy-70;x.fillStyle='#fff';x.beginPath();x.ellipse(ex,ey,40,52,0,0,7);x.fill();x.stroke();
+    x.fillStyle='#2f8fe8';x.beginPath();x.ellipse(ex-s*4,ey+4,27,34,0,0,7);x.fill();x.fillStyle='#111';x.beginPath();x.arc(ex-s*4,ey+6,14,0,7);x.fill();
+    x.fillStyle='#fff';x.beginPath();x.arc(ex-s*4-8,ey-6,7,0,7);x.fill();x.strokeStyle='#222';x.lineWidth=7;x.beginPath();x.arc(ex,ey-62,38,Math.PI*1.12,Math.PI*1.88);x.stroke();x.lineWidth=5;});
+  x.save();const mouth=()=>{x.beginPath();x.moveTo(cx-125,cy-8);x.quadraticCurveTo(cx,cy+10,cx+125,cy-8);x.quadraticCurveTo(cx+110,cy+105,cx,cy+105);x.quadraticCurveTo(cx-110,cy+105,cx-125,cy-8);x.closePath();};
+  mouth();x.fillStyle='#2a1010';x.fill();x.clip();x.fillStyle='#fff';x.fillRect(cx-130,cy-14,260,34);x.fillStyle='#e0303a';x.beginPath();x.ellipse(cx,cy+100,58,30,0,0,7);x.fill();x.restore();
+  x.lineWidth=5;x.strokeStyle='#222';mouth();x.stroke();return c;}
+let smTex=null;
+const HEADS={
+  santa:{name:'Santa',stem:0xc8202a,build(sph,head,plate){const cheek=M(0xef8f8a,.7),nose=M(0xe58a80,.5);plate(M(0xe9e3d6,.6));
+    sph(1,white,0,1.0,0.1,1.25,1.05,0.95);sph(0.95,white,0,2.0,-0.05,1.1,1.0,0.95);sph(0.85,skin,0,2.0,0.55,1,0.95,0.9);
+    [-1,1].forEach(s=>{sph(0.2,cheek,s*0.55,1.85,1.05,1,0.8,0.6);const mo=sph(0.42,white,s*0.4,1.55,1.05,1.15,0.6,0.8);mo.rotation.z=-s*0.25;
+      sph(0.075,black,s*0.33,2.15,1.24,1,1,0.5);sph(0.14,white,s*0.33,2.36,1.2,1.6,0.45,0.6);sph(0.3,white,s*1.0,1.9,0.35);});
+    sph(0.2,nose,0,1.86,1.3);
+    const brim=new THREE.Mesh(new THREE.TorusGeometry(0.9,0.24,14,36),white);brim.rotation.x=Math.PI/2+0.1;brim.scale.y=0.95;brim.position.set(0,2.62,0.45);head.add(brim);
+    const hat=new THREE.Mesh(new THREE.ConeGeometry(0.96,1.7,28),red);hat.position.set(0,3.4,0.16);hat.rotation.x=-0.35;head.add(hat);sph(0.3,white,0,4.22,-0.14);}},
+  smiley:{name:'Smiley',stem:0xffd21a,build(sph,head,plate){plate(M(0xffd21a,.4));smTex=smTex||new THREE.CanvasTexture(smileyTex());
+    const m=new THREE.Mesh(new THREE.SphereGeometry(1.3,48,32),new THREE.MeshStandardMaterial({map:smTex,roughness:.35}));m.position.set(0,1.55,0.25);m.scale.z=0.95;head.add(m);}},
+  horse:{name:'Pony',stem:0xf27fb0,build(sph,head,plate){const coat=M(0xd9983f,.55),mane=M(0xf1dfa6,.7),nosec=M(0xbdb4a6,.55);plate(coat);
+    sph(1.0,coat,0,0.95,-0.15,0.95,1.1,1.0);sph(0.88,coat,0,1.75,0.3,1,1.02,1.0);const mz=sph(0.56,coat,0,1.4,1.15,0.9,0.85,1.3);mz.rotation.x=0.25;sph(0.34,nosec,0,1.25,1.85,1,0.85,0.8);
+    [-1,1].forEach(s=>{sph(0.075,black,s*0.62,1.95,0.85,0.8,1,0.6);sph(0.05,black,s*0.14,1.27,2.13,1,1,0.6);const ear=new THREE.Mesh(new THREE.ConeGeometry(0.2,0.6,12),coat);ear.position.set(s*0.5,2.75,0.1);ear.rotation.z=-s*0.15;head.add(ear);});
+    for(let i=0;i<5;i++)sph(0.32,mane,0,2.55-i*0.38,-0.6-i*0.02,1.1,0.85,0.7);sph(0.3,mane,0,2.65,0.7,1.2,0.9,0.9);}}
+};
+const KINDS=['santa','smiley','horse'];
+function buildHead(kind){
+  const head=new THREE.Group();
+  const sph=(r,mat,x,y,z,sx,sy,sz)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,24,16),mat);m.position.set(x,y,z);m.scale.set(sx||1,sy||1,sz||1);head.add(m);return m;};
+  const plate=mat=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,0.35,32),mat);b.scale.z=.95;b.position.y=.175;head.add(b);};
+  HEADS[kind].build(sph,head,plate);return head;}
+// hinge at the back of the head, like the real toy
+function hinged(kind,y,z){const pivot=new THREE.Group();pivot.position.set(0,y,z-1.1);const head=buildHead(kind);head.position.z=1.1;pivot.add(head);return{pivot,head};}
+const tint=(hex,t)=>new THREE.Color(hex).lerp(new THREE.Color(0xffffff),t).getHex();
+function candyRoll(){const roll=new THREE.Group();roll.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,3.4,20),M(0xFF6FB0,.35)));
+  [-1,1].forEach(s=>{const e=new THREE.Mesh(new THREE.CylinderGeometry(0.52,0.52,0.3,20),M(0xFFFFFF,.3));e.position.y=s*1.55;roll.add(e);});
+  [-0.6,0,0.6].forEach(y=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(0.515,0.515,0.16,20),M(0xFFD426,.35));b.position.y=y;roll.add(b);});
+  roll.visible=false;return roll;}
+function stripeTex(hex){const c=document.createElement('canvas');c.width=128;c.height=128;const x=c.getContext('2d');
+  x.fillStyle='#'+new THREE.Color(hex).getHexString();x.fillRect(0,0,128,128);x.fillStyle='#fff';
+  for(let i=-2;i<4;i++){x.beginPath();x.moveTo(i*64,128);x.lineTo(i*64+24,128);x.lineTo(i*64+24+128,0);x.lineTo(i*64+128,0);x.fill();}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,4);return t;}
+class Helix extends THREE.Curve{constructor(r,h,n){super();this.r=r;this.h=h;this.n=n;}
+  getPoint(t,v=new THREE.Vector3()){const a=t*Math.PI*2*this.n;return v.set(Math.cos(a)*this.r,t*this.h,Math.sin(a)*this.r);}}
+
+/* ---- the four designs ---- */
+const STEM_TOP=7.6;
+const DESIGNS=[
+{key:'classic',name:'Classic',badge:'In the game now',cur:true,
+ blurb:'The live dispenser. A tall stem that spins a full turn, flips its head back and pops a brick out, then does a little jig.',
+ times:{dispense:1.35,dance:1.8,refill:1.7},
+ build(kind){const H=HEADS[kind],body=new THREE.Group(),stem=M(H.stem,.4),panel=M(tint(H.stem,.2),.45),Y0=.2,HT=STEM_TOP-Y0;
+  const box=(w,h,d,x,y,z,m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m||stem);b.position.set(x,y,z);body.add(b);return b;};
+  box(2.1,0.18,3.1,0,0.09,0.25);[-1,1].forEach(sx=>{const l=new THREE.Mesh(new THREE.CylinderGeometry(0.48,0.48,0.18,20),stem);l.position.set(sx*0.55,0.09,1.8);body.add(l);});
+  box(1.5,HT,0.25,0,Y0+HT/2,-0.975);box(1.5,HT-0.5,0.25,0,Y0+(HT-0.5)/2,0.975);box(0.25,HT,1.7,-0.625,Y0+HT/2,0);box(0.25,HT,1.7,0.625,Y0+HT/2,0);box(0.4,HT,0.16,0,Y0+HT/2,-1.18);
+  [-1,1].forEach(s=>{box(0.05,4.8,1.3,s*0.775,Y0+HT*0.42,-0.05,panel);[0,1,2].forEach(i=>box(0.03,0.5,0.8,s*0.81,Y0+HT*0.42+1.5-i*1.3,-0.05));});
+  box(1.0,HT-0.6,1.5,0,Y0+(HT-0.6)/2,0,M(0xffffff,.3));
+  const {pivot}=hinged(kind,STEM_TOP,0);body.add(pivot);
+  const roll=candyRoll();body.add(roll);
+  return{body,pivot,roll,slot:new THREE.Vector3(0,STEM_TOP-0.45,1.25),vel:[4.5,6]};},
+ pose(r,a,t,emit){const b=r.body;
+  if(a==='dispense'){const D=.9,k=t/D;
+    b.rotation.y=k<.5?ease(k/.5)*Math.PI*2:0;
+    r.pivot.rotation.x=k>=.4&&k<1.15?-Math.sin(Math.PI*clamp((k-.4)/.75,0,1))*1.0:0;
+    if(k>=.55)emit();
+    const jt=t-D;if(jt>=0&&jt<.45){const ph=jt/.45,am=1-ph,w=Math.sin(ph*Math.PI*4);r.root.position.x=w*.5*am;r.root.position.y=Math.abs(w)*.9*am;r.root.rotation.z=-w*.32*am;}}
+  else if(a==='dance'){const dc=t,am=Math.min(1,(1.8-dc)/.5),w=Math.sin(dc*Math.PI*4);
+    r.root.position.x=w*.55*am;r.root.position.y=Math.abs(w)*1.1*am;r.root.rotation.z=-w*.35*am;b.rotation.y=Math.sin(dc*Math.PI*2)*.6*am;}
+  else if(a==='refill'){const rk=t/1.6;if(rk<1){r.pivot.rotation.x=-1.25*Math.min(1,rk/.12,(1-rk)/.12);
+    const u=clamp((rk-.12)/.55,0,1);r.roll.visible=rk>.1&&rk<.7;r.roll.position.set(0,STEM_TOP+9-(9+1.4)*u*u,0);r.roll.rotation.y=rk*8;
+    if(rk>.72)r.root.rotation.z=Math.sin(rk*60)*.08*(1-rk)/.28;}}
+ }},
+
+{key:'tube',name:'Crystal Tube',badge:'New',
+ blurb:'A clear candy tube on a chrome base, so you can see the bricks stacked inside. A side crank lifts the stack and the top brick slides out.',
+ times:{dispense:1.5,dance:1.9,refill:2.1},
+ build(kind){const H=HEADS[kind],body=new THREE.Group(),col=M(H.stem,.3,.35),dark=M(tint(H.stem,-.0),.3,.35);
+  const base=new THREE.Mesh(new THREE.CylinderGeometry(1.45,1.7,0.8,40),col);base.position.y=.4;body.add(base);
+  const foot=new THREE.Mesh(new THREE.TorusGeometry(1.62,.12,10,40),M(0xffffff,.25,.6));foot.rotation.x=Math.PI/2;foot.position.y=.08;body.add(foot);
+  const glass=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,6.0,40,1,true),new THREE.MeshStandardMaterial({color:0xe8f6ff,roughness:.05,metalness:.1,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false}));
+  glass.position.y=.8+3.0;glass.renderOrder=2;body.add(glass);
+  [0.85,6.8].forEach(y=>{const ring=new THREE.Mesh(new THREE.TorusGeometry(1.07,.1,10,40),M(0xffffff,.25,.6));ring.rotation.x=Math.PI/2;ring.position.y=y;body.add(ring);});
+  const collar=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.12,.6,40),col);collar.position.y=7.1;body.add(collar);
+  // brick stack inside the tube
+  const stack=new THREE.Group();body.add(stack);const GEO=new THREE.BoxGeometry(1.45,.48,.95),bricks=[];
+  for(let i=0;i<11;i++){const m=new THREE.Mesh(GEO,M(rc(),.35));m.position.y=1.15+i*.56;m.rotation.y=i%2?.25:-.15;stack.add(m);bricks.push(m);}
+  // crank on the right side
+  const crank=new THREE.Group();crank.position.set(1.45,.55,0);body.add(crank);
+  const axle=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.5,12),M(0xffffff,.25,.6));axle.rotation.z=Math.PI/2;axle.position.x=.2;crank.add(axle);
+  const arm=new THREE.Mesh(new THREE.BoxGeometry(.14,1.0,.22),M(0xffffff,.25,.6));arm.position.set(.42,.4,0);crank.add(arm);
+  const knob=new THREE.Mesh(new THREE.SphereGeometry(.22,16,12),M(0xFFD426,.35));knob.position.set(.62,.85,0);crank.add(knob);
+  const {pivot}=hinged(kind,7.4,0);body.add(pivot);
+  const drops=[];for(let i=0;i<5;i++){const m=new THREE.Mesh(GEO,M(rc(),.35));m.visible=false;body.add(m);drops.push(m);}
+  return{body,pivot,stack,bricks,crank,drops,slot:new THREE.Vector3(0,7.5,1.1),vel:[5,5.5],shifted:false};},
+ pose(r,a,t,emit,st){const b=r.body;
+  if(a==='dispense'){const D=1.05,k=t/D,u=ease(seg(k,0,.45));
+    r.crank.rotation.x=-u*Math.PI*2;
+    r.pivot.rotation.x=-Math.sin(Math.PI*seg(k,.3,1))*.95;
+    r.stack.position.y=u*.56;const top=r.bricks[r.bricks.length-1];top.visible=k<.6;
+    if(k>=.6){emit(top.material.color);if(!st.shifted){st.shifted=true;for(let i=r.bricks.length-1;i>0;i--)r.bricks[i].material.color.copy(r.bricks[i-1].material.color);r.bricks[0].material.color.set(rc());}
+      r.stack.position.y=0;top.visible=true;}
+    const jt=t-D;if(jt>=0){const am=Math.exp(-jt*6);r.root.rotation.z=Math.sin(jt*22)*.06*am;r.root.position.y=Math.abs(Math.sin(jt*14))*.25*am;}}
+  else if(a==='dance'){const am=Math.min(1,(1.9-t)/.5),w=Math.sin(t*Math.PI*4);
+    r.root.rotation.z=w*.22*am;r.root.position.x=w*.35*am;r.crank.rotation.x=-t*18*am;b.rotation.y=Math.sin(t*Math.PI*2)*.5*am;
+    r.bricks.forEach((m,i)=>{m.position.y=1.15+i*.56+Math.abs(Math.sin(t*14+i))*.12*am;m.rotation.y=(i%2?.25:-.15)+Math.sin(t*9+i)*.3*am;});}
+  else if(a==='refill'){const k=t/2.0;if(k<1){r.pivot.rotation.x=-1.3*Math.min(1,k/.1,(1-k)/.1);
+    r.drops.forEach((m,i)=>{const s=.1+i*.11,u=seg(k,s,s+.22);m.visible=u>0&&u<1;m.position.set(0,7.8+8*(1-u*u),0);m.rotation.set(u*6,u*4+i,0);});
+    r.crank.rotation.x=-k*Math.PI*4;if(k>.8)r.root.rotation.z=Math.sin(k*60)*.06*(1-k)/.2;}
+    else r.drops.forEach(m=>m.visible=false);}
+ }},
+
+{key:'chibi',name:'Chibi Squish',badge:'New',
+ blurb:'A short, chunky toy with a big head, little feet and nub arms. It squashes down, then springs up and spits the brick high in the air.',
+ times:{dispense:1.6,dance:2.0,refill:1.9},
+ build(kind){const H=HEADS[kind],body=new THREE.Group(),col=M(H.stem,.35),lite=M(tint(H.stem,.55),.4);
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.3,2.6,36),col);trunk.position.y=.55+1.3;body.add(trunk);
+  const bot=new THREE.Mesh(new THREE.SphereGeometry(1.3,36,18,0,Math.PI*2,Math.PI/2,Math.PI/2),col);bot.position.y=.55;bot.scale.y=.42;body.add(bot);
+  const band=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.22,.5,36),lite);band.position.y=1.8;body.add(band);
+  const star=new THREE.Mesh(new THREE.SphereGeometry(.3,16,12),M(0xFFD426,.35));star.position.set(0,1.8,1.2);star.scale.set(1,1,.4);body.add(star);
+  const feet=[-1,1].map(s=>{const f=new THREE.Mesh(new THREE.SphereGeometry(.5,20,14),lite);f.scale.set(1,.55,1.35);f.position.set(s*.6,.25,.45);body.add(f);return f;});
+  const arms=[-1,1].map(s=>{const g=new THREE.Group();g.position.set(s*1.2,2.4,0);const a=new THREE.Mesh(new THREE.SphereGeometry(.36,16,12),col);a.scale.set(.8,1.3,.8);a.position.set(s*.25,-.35,0);g.add(a);body.add(g);return g;});
+  const collar=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.15,.3,36),lite);collar.position.y=3.3;body.add(collar);
+  const {pivot,head}=hinged(kind,3.42,0);head.scale.setScalar(1.35);head.position.z=1.1*1.35;pivot.position.z=-1.1*1.35;body.add(pivot);
+  const roll=candyRoll();roll.scale.setScalar(.8);body.add(roll);
+  return{body,pivot,feet,arms,roll,slot:new THREE.Vector3(0,3.55,1.6),vel:[2.8,15],spin:14};},
+ pose(r,a,t,emit){const b=r.body;let sy=1;
+  const armUp=v=>r.arms.forEach((g,i)=>g.rotation.z=(i?1:-1)*v);
+  if(a==='dispense'){const k=t/1.2;
+    if(k<.25){const u=ease(k/.25);sy=1-.28*u;}
+    else if(k<.45){const u=seg(k,.25,.45);sy=.72+.55*Math.sin(u*Math.PI/2);r.root.position.y=Math.sin(u*Math.PI/2)*1.4;armUp(2.2*u);}
+    else{const u=(k-.45)*1.2;sy=1+.27*Math.exp(-5*u)*Math.cos(16*u);r.root.position.y=Math.max(0,1.4*(1-seg(k,.45,.7))*(1-seg(k,.45,.7)));armUp(2.2*Math.max(0,1-seg(k,.45,.8)));}
+    r.pivot.rotation.x=-Math.sin(Math.PI*seg(k,.28,.85))*1.05;
+    if(k>=.36)emit();}
+  else if(a==='dance'){const am=Math.min(1,(2-t)/.4),hop=Math.abs(Math.sin(t*Math.PI*3));
+    r.root.position.y=hop*1.0*am;sy=1+(hop-.5)*.25*am;b.rotation.y=Math.sin(t*Math.PI)*Math.PI*am;
+    r.arms.forEach((g,i)=>g.rotation.z=(i?1:-1)*(1.2+Math.sin(t*20+i*3)*.9)*am);
+    r.feet.forEach((f,i)=>f.position.y=.25+Math.max(0,Math.sin(t*Math.PI*6+i*Math.PI))*.35*am);}
+  else if(a==='refill'){const k=t/1.8;if(k<1){r.pivot.rotation.x=-1.3*Math.min(1,k/.12,(1-k)/.12);armUp(2.4*Math.min(1,k/.15,(1-k)/.15));
+    const u=clamp((k-.12)/.5,0,1);r.roll.visible=k>.1&&k<.62;r.roll.position.set(0,3.4+9-(9+1.6)*u*u,0);r.roll.rotation.y=k*8;
+    if(k>.62&&k<.9){const v=seg(k,.62,.9);sy=1-.22*Math.sin(v*Math.PI);}
+    if(k>.85)r.root.rotation.z=Math.sin(k*60)*.08*(1-k)/.15;}}
+  b.scale.set(1/Math.sqrt(sy),sy,1/Math.sqrt(sy));
+ }},
+
+{key:'spring',name:'Jack Spring',badge:'New',
+ blurb:'A candy-cane stem with the head on a coiled spring. It squeezes down and boings up to fire the brick, then wobbles like a bobblehead.',
+ times:{dispense:1.8,dance:2.0,refill:2.0},
+ build(kind){const H=HEADS[kind],body=new THREE.Group(),col=M(H.stem,.35),chrome=M(0xf4f4f4,.2,.7);
+  const base=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.65,.7,40),col);base.position.y=.35;body.add(base);
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.95,.95,5.6,40),new THREE.MeshStandardMaterial({map:stripeTex(H.stem),roughness:.35}));stem.position.y=.7+2.8;body.add(stem);
+  const lip=new THREE.Mesh(new THREE.TorusGeometry(1.0,.16,12,40),col);lip.rotation.x=Math.PI/2;lip.position.y=6.3;body.add(lip);
+  const TOP=6.35,SH=1.1;
+  const spring=new THREE.Mesh(new THREE.TubeGeometry(new Helix(.6,SH,6),240,.085,8,false),chrome);spring.position.y=TOP;body.add(spring);
+  const hg=new THREE.Group();body.add(hg);const head=buildHead(kind);head.position.z=0;hg.add(head);
+  const roll=candyRoll();body.add(roll);
+  return{body,pivot:hg,head,spring,roll,TOP,SH,slot:new THREE.Vector3(0,TOP+.2,.9),vel:[6,9]};},
+ pose(r,a,t,emit){let s=1,wz=0,wx=0;
+  if(a==='dispense'){const k=t/1.5;
+    if(k<.22)s=1-.65*ease(k/.22);
+    else if(k<.32)s=.35+3.0*Math.sin(seg(k,.22,.32)*Math.PI/2);
+    else{const u=(k-.32)*1.5;s=1+2.35*Math.exp(-4.5*u)*Math.cos(10*u);wz=.38*Math.exp(-3.5*u)*Math.sin(12*u);wx=-.2*Math.exp(-3.5*u)*Math.sin(9*u+1);}
+    if(k<.22)r.root.scale.set(1+.06*ease(k/.22),1-.05*ease(k/.22),1+.06*ease(k/.22));else r.root.scale.set(1,1,1);
+    if(k>=.27)emit();}
+  else if(a==='dance'){const am=Math.min(1,(2-t)/.5);wz=Math.sin(t*Math.PI*4)*.55*am;wx=Math.sin(t*Math.PI*2)*.2*am;s=1+Math.abs(Math.sin(t*Math.PI*4))*.6*am;
+    r.root.rotation.z=-Math.sin(t*Math.PI*4)*.12*am;r.body.rotation.y=Math.sin(t*Math.PI*2)*.5*am;}
+  else if(a==='refill'){const k=t/1.9;if(k<1){
+    s=k<.15?1+2.3*ease(k/.15):k<.65?3.3:(()=>{const u=(k-.65)*2;return 1+2.3*Math.exp(-5*u)*Math.cos(9*u);})();
+    wx=k>.15&&k<.65?-.35:0;
+    const u=clamp((k-.15)/.45,0,1);r.roll.visible=k>.14&&k<.6;r.roll.position.set(0,r.TOP+10-(10+1.8)*u*u,0);r.roll.rotation.y=k*8;}}
+  r.spring.scale.y=Math.max(.2,s);r.pivot.position.y=r.TOP+r.SH*Math.max(.2,s)-.05;r.pivot.rotation.z=wz;r.pivot.rotation.x=wx;
+ }}
+];
+
+/* ---- rendering: one WebGL context, copied into each card ---- */
+let R;try{R=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});}catch(e){}
+if(!R){document.getElementById('err').style.display='block';return;}
+R.setClearColor(0,0);
+const TG=(()=>{const w=1,h=.56,rr=.2,s=new THREE.Shape();s.moveTo(-w/2+rr,-h/2);s.lineTo(w/2-rr,-h/2);s.quadraticCurveTo(w/2,-h/2,w/2,-h/2+rr);s.lineTo(w/2,h/2-rr);s.quadraticCurveTo(w/2,h/2,w/2-rr,h/2);s.lineTo(-w/2+rr,h/2);s.quadraticCurveTo(-w/2,h/2,-w/2,h/2-rr);s.lineTo(-w/2,-h/2+rr);s.quadraticCurveTo(-w/2,-h/2,-w/2+rr,-h/2);
+  const g=new THREE.ExtrudeGeometry(s,{depth:.3,bevelEnabled:true,bevelThickness:.06,bevelSize:.05,bevelSegments:2,curveSegments:6});g.center();return g;})();
+const shTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(59,35,32,.35)');g.addColorStop(1,'rgba(59,35,32,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);})();
+
+const grid=document.getElementById('grid'),cards=[];let kind='santa',auto=true;
+DESIGNS.forEach(D=>{
+  const el=document.createElement('div');el.className='card'+(D.cur?' cur':'');
+  el.innerHTML=`<div class="stage"><span class="badge ${D.cur?'':'alt'}">${D.badge}</span><canvas></canvas></div><div class="info"><h2>${D.name}</h2><p>${D.blurb}</p><div class="ctrl"><button class="bb" data-a="dispense">Dispense</button><button class="bb grape" data-a="dance">Dance</button><button class="bb mint" data-a="refill">Refill</button></div></div>`;
+  grid.appendChild(el);
+  const cv=el.querySelector('canvas'),ctx=cv.getContext('2d');
+  const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xffffff,0xd9c3a8,0.8));
+  const sun=new THREE.DirectionalLight(0xffffff,0.85);sun.position.set(4,9,8);scene.add(sun);
+  const cam=new THREE.PerspectiveCamera(30,3/4,.1,200);cam.position.set(0,9.5,36);cam.lookAt(0,6.5,0);
+  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(5,5),new THREE.MeshBasicMaterial({map:shTex,transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.01;scene.add(shadow);
+  const C={D,el,cv,ctx,scene,cam,shadow,rig:null,act:null,t:0,yaw:0,flying:[],st:{}};
+  el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>play(C,b.dataset.a));
+  let drag=null;cv.addEventListener('pointerdown',e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId);});
+  cv.addEventListener('pointermove',e=>{if(drag!=null){C.yaw+=(e.clientX-drag)*.012;drag=e.clientX;}});
+  cv.addEventListener('pointerup',()=>drag=null);cv.addEventListener('pointercancel',()=>drag=null);
+  cards.push(C);
+});
+function rebuild(){cards.forEach(C=>{if(C.rig)C.scene.remove(C.rig.root);C.flying.forEach(f=>C.scene.remove(f.m));C.flying=[];
+  const rig=C.D.build(kind);rig.root=new THREE.Group();rig.root.add(rig.body);C.scene.add(rig.root);C.rig=rig;C.act=null;});}
+function play(C,a){C.act=a;C.t=0;C.st={};C.emitted=false;}
+function emitFor(C){return col=>{if(C.emitted)return;C.emitted=true;const r=C.rig;
+  r.root.updateMatrixWorld(true);const p=r.slot.clone().applyMatrix4(r.body.matrixWorld);
+  const q=new THREE.Quaternion();r.body.getWorldQuaternion(q);const dir=new THREE.Vector3(0,0,1).applyQuaternion(q);dir.y=0;dir.normalize();
+  const m=new THREE.Mesh(TG,M(col?col.getHex():rc(),.35));m.scale.setScalar(1.35);m.position.copy(p);C.scene.add(m);
+  const sp=r.spin||6;C.flying.push({m,v:dir.multiplyScalar(r.vel[0]).add(new THREE.Vector3((Math.random()-.5)*1.2,r.vel[1],0)),w:new THREE.Vector3((Math.random()-.5)*sp,(Math.random()-.5)*sp,(Math.random()-.5)*sp),life:0,b:0});};}
+function reset(r){r.root.position.set(0,0,0);r.root.rotation.set(0,0,0);r.root.scale.set(1,1,1);r.body.rotation.set(0,0,0);r.body.scale.set(1,1,1);r.pivot.rotation.set(0,0,0);}
+document.getElementById('chips').innerHTML=KINDS.map(k=>`<button class="chip${k===kind?' on':''}" data-k="${k}">${HEADS[k].name}</button>`).join('');
+document.getElementById('chips').onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;kind=k;document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.dataset.k===k));rebuild();};
+document.querySelectorAll('[data-all]').forEach(b=>b.onclick=()=>cards.forEach(C=>play(C,b.dataset.all)));
+const autoB=document.getElementById('auto');autoB.onclick=()=>{auto=!auto;autoB.textContent='Auto-play: '+(auto?'on':'off');autoB.classList.toggle('off',!auto);};
+const SEQ=['dispense','dispense','dance','dispense','refill'];let seqI=0,seqT=.6;
+
+let W=0,H=0;
+function size(){const r=cards[0].cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1),w=Math.round(r.width*dpr),h=Math.round(r.height*dpr);
+  if(w===W&&h===H)return;W=w;H=h;R.setSize(W,H,false);cards.forEach(C=>{C.cv.width=W;C.cv.height=H;C.cam.aspect=W/H;C.cam.updateProjectionMatrix();});}
+rebuild();
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;size();
+  if(auto){seqT-=dt;if(seqT<=0){const a=SEQ[seqI++%SEQ.length];cards.forEach(C=>play(C,a));seqT=Math.max(...cards.map(C=>C.D.times[a]))+.55;}}
+  for(const C of cards){const r=C.rig;reset(r);
+    if(C.act){C.t+=dt;if(C.t>C.D.times[C.act]){C.act=null;C.D.pose(r,'idle',0,()=>{},C.st);}else C.D.pose(r,C.act,C.t,emitFor(C),C.st);}else C.D.pose(r,'idle',0,()=>{},C.st);
+    r.root.rotation.y+=C.yaw-.42+Math.sin(now/1400)*.08;
+    C.shadow.scale.setScalar(clamp(1-r.root.position.y*.12,.5,1.1));C.shadow.material.opacity=clamp(1-r.root.position.y*.15,.4,1);
+    // flying bricks
+    C.flying=C.flying.filter(f=>{f.life+=dt;f.v.y-=24*dt;f.m.position.addScaledVector(f.v,dt);f.m.rotation.x+=f.w.x*dt;f.m.rotation.y+=f.w.y*dt;f.m.rotation.z+=f.w.z*dt;
+      if(f.m.position.y<.4&&f.v.y<0){f.m.position.y=.4;if(f.b++<2){f.v.y*=-.38;f.v.x*=.6;f.v.z*=.6;f.w.multiplyScalar(.5);}else{f.v.set(0,0,0);f.w.set(0,0,0);f.m.rotation.x=Math.PI/2;f.m.rotation.y=0;}}
+      if(f.life>1.8)f.m.scale.setScalar(1.35*Math.max(0,1-(f.life-1.8)/.4));
+      if(f.life>2.2){C.scene.remove(f.m);f.m.material.dispose();return false;}return true;});
+    R.render(C.scene,C.cam);C.ctx.clearRect(0,0,W,H);C.ctx.drawImage(R.domElement,0,0);}
+  requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+window.__lab={cards,play,setKind:k=>{kind=k;rebuild();}};
+})();
+</script>
+</body>
+</html>
