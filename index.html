@@ -272,7 +272,7 @@ function disc(b,x,y,r,c){b.fillStyle=c;b.beginPath();b.arc(x,y,r,0,7);b.fill();}
 function puff(b,x,y,r,c){disc(b,x,y,r,c);disc(b,x-r*.9,y+r*.25,r*.7,c);disc(b,x+r*.9,y+r*.2,r*.75,c);disc(b,x+r*.3,y-r*.45,r*.7,c);}
 function sparkle(b,x,y,r,c){b.fillStyle=c;b.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,q=i&1?r*.3:r;b.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q);}b.fill();}
 const THEMES=[
- {name:'Sugar Brick Road',ink:'#3B2320',mortar:'#FFF6EA',rails:['#FFF6EA'],roller:'#5a3a33',pat:'bricks',tile:(g,j,l)=>shade(PAL[((g*3+j+l*5)%8+8)%8],.68),
+ {name:'Sugar Brick Road',ink:'#3B2320',mortar:'#FFF6EA',rails:['#FFF6EA'],roller:'#5a3a33',pat:'bricks',tile:(g,j,l)=>shade(PAL[{'-1':3,0:2,1:0,2:1,3:7}[l]??((l%8+8)%8)],(g+j)&1?.6:.7),
   bg(b){bgGrad(b,['#CFEEFF','#E8F6FF','#FFE3EE']);const Y=G.yT;
    b.fillStyle='#FFC2DA';b.beginPath();b.moveTo(0,Y+20);b.quadraticCurveTo(G.W*.25,Y-40,G.W*.55,Y+10);b.quadraticCurveTo(G.W*.8,Y-30,G.W,Y+5);b.lineTo(G.W,G.H);b.lineTo(0,G.H);b.fill();
    b.fillStyle='#8FDCCB';b.beginPath();b.moveTo(0,Y+60);b.quadraticCurveTo(G.W*.4,Y+10,G.W,Y+50);b.lineTo(G.W,G.H);b.lineTo(0,G.H);b.fill();
