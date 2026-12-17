@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-JP9CPJEPZY"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-JP9CPJEPZY');</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sugar Brick Road – eat the sugar bricks with your face</title>
 <meta name="description" content="Sugar Brick Road: a camera game you play with your face. Turn your head to pick a conveyor and open your mouth to eat the sugar bricks before they fall off.">
@@ -312,6 +313,7 @@ function decoTile(c,style,x,y,w,h,g){
 }
 
 /* ---------- storage ---------- */
+function ev(n,p){try{window.gtag&&gtag('event',n,p||{});}catch(e){}}
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
 const HSK='sbr-road-scores';
 function hsLoad(){const a=store.get(HSK,[]);return Array.isArray(a)?a.filter(x=>x&&typeof x.score==='number'):[];}
@@ -474,7 +476,7 @@ function newGame(){
   renderTeeth();updateHud();
 }
 function nextLevel(){
-  S.level++;S.P=params(S.level);S.quota=S.P.quota;S.lastArrival=S.gt+2.3-S.P.gap+0.9*S.P.tr;S.lastS=S.gt;S.prevLane=1;S.plan=[];
+  S.level++;if(S.level>1)ev('level_up',{level:S.level,score:S.score,mode:S.mode});S.P=params(S.level);S.quota=S.P.quota;S.lastArrival=S.gt+2.3-S.P.gap+0.9*S.P.tr;S.lastS=S.gt;S.prevLane=1;S.plan=[];
   // dispensers
   // each dispenser covers its own lanes so they never bump into each other
   const nd=S.P.nd,own=(()=>{const L=S.P.lanes.slice().sort((a,b)=>a-b),n=L.length,base=Math.floor(n/nd),ex=n%nd,sz=[];for(let i=0;i<nd;i++)sz.push(base);
@@ -783,6 +785,7 @@ function takeSnap(){
   snapCtx.save();snapCtx.translate(320,0);snapCtx.scale(-1,1);snapCtx.drawImage(video,sx,sy,side,side,0,0,320,320);snapCtx.restore();S.snap=true;
 }
 async function share(){
+  ev('share',{method:'score_card',score:S.score});
   const c=document.createElement('canvas');c.width=720;c.height=900;const x=c.getContext('2d');
   const g=x.createLinearGradient(0,0,0,900);g.addColorStop(0,'#CFEEFF');g.addColorStop(1,'#FFC2DA');x.fillStyle=g;x.fillRect(0,0,720,900);
   for(let i=0;i<60;i++){x.save();x.translate(Math.random()*720,Math.random()*900);x.rotate(Math.random()*3);x.fillStyle=PAL[i%8];x.globalAlpha=.5;x.fillRect(-9,-3,18,6);x.restore();}
@@ -809,14 +812,14 @@ function goHome(){
 function startGame(mode){
   S.mode=mode;['home','setup','pause','over'].forEach(i=>show(i,false));
   document.body.className='game'+(mode==='touch'?' touch':'');
-  newGame();
+  newGame();ev('game_start',{mode});
 }
 function togglePause(on){
   if(S.phase!=='play'&&S.phase!=='banner')return;
   S.userPause=on;show('pause',on);$('pCal').style.display=S.mode==='face'?'block':'none';
 }
 function gameOver(){
-  S.phase='over';S.overT=1.1;S.ejects=[];SFX.over();buzz([60,40,120]);
+  S.phase='over';S.overT=1.1;ev('game_over',{mode:S.mode,score:S.score,level:S.level,bricks_eaten:S.eaten,best_combo:S.bestCombo,gold:S.gold});S.ejects=[];SFX.over();buzz([60,40,120]);
 }
 function showOver(){
   $('banner').style.display='none';$('lost').style.display='none';
@@ -834,7 +837,7 @@ function saveScore(){
   const dev=matchMedia('(pointer:coarse)').matches?'mobile':'desktop';
   fetch('/api/scores',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:e.name,score:S.score,level:S.level,eaten:S.eaten,device:dev})})
     .then(r=>r.ok?r.json():Promise.reject()).then(j=>{if(!j||!j.id)return;e.gid=j.id;e.tok=j.token;const m=store.get(MINE,[]);m.push(j.id);store.set(MINE,m.slice(-50));
-      if(S.hsEntry===e){const nw=$('oNew');nw.textContent=(nw.textContent?nw.textContent+' · ':'')+'WORLD RANK #'+j.rank;}
+      ev('post_score',{score:S.score,level:S.level,rank:j.rank});if(S.hsEntry===e){const nw=$('oNew');nw.textContent=(nw.textContent?nw.textContent+' · ':'')+'WORLD RANK #'+j.rank;}
       if(e.pendingName)renameScore(e);}).catch(()=>{});
 }
 function renameScore(e){if(!e.gid){e.pendingName=true;return;}e.pendingName=false;
@@ -852,16 +855,16 @@ const STEPS=[
   ['Open wide!','Open your mouth like a big chomp.'],
   ['Ready to chomp!','Turn to face a conveyor, open your mouth to eat.']
 ];
-function setStep(i){SU.step=i;SU.t=0;SU.acc=[];$('sStep').textContent=STEPS[i][0];$('sSub').textContent=STEPS[i][1];if(i>0)SFX.tick();}
+function setStep(i){SU.step=i;if(i===5)ev('calibration_complete',{full:SU.full});SU.t=0;SU.acc=[];$('sStep').textContent=STEPS[i][0];$('sSub').textContent=STEPS[i][1];if(i>0)SFX.tick();}
 async function openSetup(full){
   audio();SU.full=full;S.phase='setup';document.body.className='game';
   ['home','pause','over'].forEach(i=>show(i,false));show('setup',true);
   $('hud').style.display='none';$('sTouch').style.display='none';$('camMsg').textContent='Starting camera…';$('camMsg').style.display='grid';
-  setStep(0);
+  setStep(0);ev('camera_setup_start',{recalibrate:full});
   try{await startCamera();$('camMsg').style.display='none';}
-  catch(e){$('camMsg').textContent='Camera blocked';$('sStep').textContent='No camera';$('sSub').textContent='Allow camera access for this site in your browser settings, or play with taps.';$('sTouch').style.display='block';return;}
+  catch(e){ev('camera_blocked');$('camMsg').textContent='Camera blocked';$('sStep').textContent='No camera';$('sSub').textContent='Allow camera access for this site in your browser settings, or play with taps.';$('sTouch').style.display='block';return;}
   try{await loadTracker();}
-  catch(e){$('sStep').textContent='Face tracker failed';$('sSub').textContent='This browser could not load face tracking. You can still play with taps.';$('sTouch').style.display='block';return;}
+  catch(e){ev('face_tracker_failed');$('sStep').textContent='Face tracker failed';$('sSub').textContent='This browser could not load face tracking. You can still play with taps.';$('sTouch').style.display='block';return;}
   if(S.phase==='setup')setStep(1);
 }
 function setupTick(now,dt){
@@ -1025,22 +1028,23 @@ setInterval(()=>{S.keyLane=null;},900);
 /* ---------- wiring ---------- */
 $('bCam').onclick=()=>{MUS.unlock();openSetup(!store.get('sbr-road-cal',null));};
 $('bTouch').onclick=()=>{audio();MUS.unlock();startGame('touch');};
-$('hMusic').onclick=()=>{MUS.unlock();MUS.set(!MUS.on);syncMusicBtn();};
+$('hMusic').onclick=()=>{MUS.unlock();MUS.set(!MUS.on);ev('music_toggle',{on:MUS.on});syncMusicBtn();};
 function syncMusicBtn(){$('hMusic').setAttribute('aria-pressed',MUS.on);$('hMusic').setAttribute('aria-label',MUS.on?'Music on':'Music off');}
 syncMusicBtn();
 $('sBack').onclick=goHome;
 $('sSkip').onclick=()=>{SU.full=false;if(SU.step>=2){store.set('sbr-road-cal',CAL);setStep(5);}};
 $('sTouch').onclick=()=>{stopCamera();startGame('touch');};
-$('hPause').onclick=()=>togglePause(true);
+$('hPause').onclick=()=>{togglePause(true);ev('pause');};
 $('pResume').onclick=()=>togglePause(false);
-$('pQuit').onclick=goHome;
+$('pQuit').onclick=()=>{ev('quit',{level:S.level,score:S.score});goHome();};
 $('pCal').onclick=()=>{show('pause',false);S.userPause=false;openSetup(true);};
-$('oAgain').onclick=()=>{show('over',false);if(S.mode==='face'){if(F.stream&&F.stream.active){startGame('face');}else openSetup(false);}else startGame('touch');};
+$('oAgain').onclick=()=>{ev('play_again',{mode:S.mode});show('over',false);if(S.mode==='face'){if(F.stream&&F.stream.active){startGame('face');}else openSetup(false);}else startGame('touch');};
 $('oMenu').onclick=goHome;
 $('oShare').onclick=share;
+document.querySelectorAll('a.coffee').forEach(a=>a.addEventListener('click',()=>ev('coffee_click')));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)togglePause(true);});
 addEventListener('resize',resize);
-if(/[?&]thanks=coffee/.test(location.search)){setTimeout(()=>toast('Thanks for the coffee!'),600);try{history.replaceState(null,'',location.pathname);}catch(e){}}
+if(/[?&]thanks=coffee/.test(location.search)){setTimeout(()=>toast('Thanks for the coffee!'),600);ev('coffee_thanks');try{history.replaceState(null,'',location.pathname);}catch(e){}}
 D3&&D3.resize();resize();renderHs($('hsList'));renderTeeth();requestAnimationFrame(frame);
 window.__sbr={laneFromYaw,THEMES,S,F,CAL,startGame,openSetup,chomp,MUS};
 </script>
