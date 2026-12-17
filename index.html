@@ -383,6 +383,10 @@ function themeFor(level){return (level-1)%THEMES.length;}
 /* ---------- depth: parallax props, a cheering crowd by the dispensers, and air particles ---------- */
 const LANE_COL={'-1':'#FF3B4E',0:'#FF8A1C',1:'#FFD21F',2:'#33CC66',3:'#2E8BFF'};
 function laneCol(l){return LANE_COL[l]||'#FF6FB0';}
+const SPEC=['#FF3B4E','#FF8A1C','#FFD21F','#33CC66','#2E8BFF','#5B5BFF','#A24BFF'];
+// from level 2 some conveyors are a full rainbow spectrum, striped down their length
+function isSpec(l){return S.level>=2&&((l+S.level)%3+3)%3===0;}
+function specGrad(c,x0,x1,k){const g=c.createLinearGradient(x0,0,x1,0);SPEC.forEach((cl,i)=>{g.addColorStop(i/6,k?shade(cl,k):cl);});return g;}
 function prop(c,kind,x,y,s,i){ // a scenery object standing at (x,y), about s px tall
   c.save();c.translate(x,y);c.scale(s/100,s/100);
   if(kind==='cane'){const path=()=>{c.beginPath();c.moveTo(0,0);c.lineTo(0,-75);c.arc(-18,-75,18,0,Math.PI,true);};c.lineCap='round';
@@ -844,16 +848,18 @@ function schedule(){
     if(!best){best=S.disp[0];bestS=Math.max(s,best.planT+P.reload);}
     s=Math.max(bestS,S.gt+0.05);
     if(s>a-0.9*tr+1e-6)s=snapBeat(s+0.9*tr,s+0.9*tr,true)-0.9*tr;
-    best.planLane=lane;best.planT=s;
+    const from=Math.abs(best.planLane-lane)===1&&best.own.includes(best.planLane)&&Math.random()<.55?best.planLane:null;
+    best.planLane=from??lane;best.planT=s;
     useStock(best,s);
-    S.plan.push({s,lane,d:best,type,tr,col:type==='n'?laneCol(lane):type==='gb'?pick(['#FF4F6D','#FFD426','#58C2AE','#FF8A1C','#8D4FD6']):null});
+    S.plan.push({s,lane,from,d:best,type,tr,col:type==='n'?(isSpec(lane)?'spec':laneCol(lane)):type==='gb'?pick(['#FF4F6D','#FFD426','#58C2AE','#FF8A1C','#8D4FD6']):null});
     S.lastArrival=s+0.9*tr;S.lastS=s;S.prevLane=lane;S.quota--;
   }
 }
-const EJ=0.6;
+const EJ=0.9;
 function spawn(e){
-  const d=e.d;d.x=e.lane;
+  const d=e.d;d.x=e.from??e.lane;
   S.ejects=S.ejects.filter(j=>j.e!==e);
+  if(ITEMS[e.type]&&ITEMS[e.type].hp>1){SFX.tick();setTimeout(()=>SFX.tick(),120);}
   S.bricks.push({lane:e.lane,t0:S.gt,tr:e.tr||S.P.tr,p:0,type:e.type,col:e.col,st:'ride',wob:rnd(0,6),hp:(ITEMS[e.type]&&ITEMS[e.type].hp)||1});
 }
 
@@ -883,7 +889,7 @@ function update(dt){
   schedule();
   for(const e of S.plan){
     // the dispenser spins, flips its head and pushes the brick out just before it lands on the conveyor
-    if(!e.anim&&e.s-EJ<=S.gt){e.anim=true;e.d.tilt=1;e.d.ejT=0;e.d.ejD=Math.max(.15,e.s-S.gt);S.ejects.push({e,t0:S.gt,dur:Math.max(.15,e.s-S.gt)});SFX.pop();}
+    if(!e.anim&&e.s-EJ<=S.gt){e.anim=true;e.d.tilt=1;e.d.ejT=0;e.d.aim=e.lane-(e.from??e.lane);e.d.ejD=Math.max(.15,e.s-S.gt);S.ejects.push({e,t0:S.gt,dur:Math.max(.15,e.s-S.gt)});SFX.pop();}
     if(!e.done&&e.s<=S.gt){e.done=true;spawn(e);}
   }
   S.plan=S.plan.filter(e=>!e.done);
@@ -956,7 +962,7 @@ function fx(dt){
     else if(b.st==='eat'){b.et+=dt;if(b.et>.14)b.st='gone';}
   }
   S.bricks=S.bricks.filter(b=>b.st!=='gone');
-  for(const d of S.disp){const nx=S.plan.filter(e=>e.d===d).sort((a,b)=>a.s-b.s)[0];const tl=nx?nx.lane:(d.own.includes(Math.round(d.x))&&Math.abs(d.x-Math.round(d.x))<.01?d.x:d.home);const dx=tl-d.x;d.x+=Math.sign(dx)*Math.min(Math.abs(dx),2.5*dt);
+  for(const d of S.disp){const nx=S.plan.filter(e=>e.d===d).sort((a,b)=>a.s-b.s)[0];const tl=nx?(nx.from??nx.lane):(d.own.includes(Math.round(d.x))&&Math.abs(d.x-Math.round(d.x))<.01?d.x:d.home);const dx=tl-d.x;d.x+=Math.sign(dx)*Math.min(Math.abs(dx),2.5*dt);
     d.tilt=Math.max(0,d.tilt-dt*4);if(d.danceT!=null)d.danceT+=dt;if(d.ejT!=null)d.ejT+=dt;d.enter=Math.max(0,d.enter-dt*2.5);}
   S.wipe=Math.min(1,S.wipe+dt/0.9);
   if(S.P){const k=S.slowT>0?.55:1;for(const l of S.P.lanes)S.scroll[l]=(S.scroll[l]||0)+dt*k/S.P.tr*laneDir(l);}
@@ -981,7 +987,11 @@ function drawBelt(lane,active,th){
   const pts=[];for(let i=0;i<=20;i++){const p=i/20;pts.push([xAt(lane,p),yAt(p),HW(p)]);}
   const col=laneCol(lane);
   // a continuous stream of one bright colour, with a soft shine that flows down it
-  {const g=ctx.createLinearGradient(0,yAt(0),0,yAt(1));g.addColorStop(0,shade(col,-.12));g.addColorStop(1,col);ctx.fillStyle=g;
+  if(isSpec(lane)){for(let j=0;j<7;j++){const u0=j/7*2-1,u1=(j+1)/7*2-1;ctx.fillStyle=SPEC[j];ctx.beginPath();
+      pts.forEach(([x,y,h],i)=>i?ctx.lineTo(x+h*u0,y):ctx.moveTo(x+h*u0,y));for(let i=pts.length-1;i>=0;i--){const[x,y,h]=pts[i];ctx.lineTo(x+h*u1+.6,y);}ctx.fill();}
+    const g=ctx.createLinearGradient(0,yAt(0),0,yAt(1));g.addColorStop(0,'rgba(0,0,0,.12)');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;
+    ctx.beginPath();pts.forEach(([x,y,h],i)=>i?ctx.lineTo(x-h,y):ctx.moveTo(x-h,y));for(let i=pts.length-1;i>=0;i--){const[x,y,h]=pts[i];ctx.lineTo(x+h,y);}ctx.fill();}
+  else{const g=ctx.createLinearGradient(0,yAt(0),0,yAt(1));g.addColorStop(0,shade(col,-.12));g.addColorStop(1,col);ctx.fillStyle=g;
    ctx.beginPath();pts.forEach(([x,y,h],i)=>i?ctx.lineTo(x-h,y):ctx.moveTo(x-h,y));for(let i=pts.length-1;i>=0;i--){const[x,y,h]=pts[i];ctx.lineTo(x+h,y);}ctx.fill();}
   for(let k=-1;k<N/2;k++){const p0=Math.max(0,k*step*2+off*2%(step*2)),p1=Math.min(1,p0+step*.7);if(p1<=p0)continue;
     ctx.fillStyle='rgba(255,255,255,.13)';ctx.beginPath();ctx.moveTo(xAt(lane,p0)-HW(p0),yAt(p0));ctx.lineTo(xAt(lane,p0)+HW(p0),yAt(p0));ctx.lineTo(xAt(lane,p1)+HW(p1),yAt(p1));ctx.lineTo(xAt(lane,p1)-HW(p1),yAt(p1));ctx.fill();}
@@ -1006,16 +1016,19 @@ function drawBelt(lane,active,th){
   ctx.fillStyle='rgba(255,255,255,.25)';rr(ctx,ex-eh-5,ey,eh*2+10,3,2);ctx.fill();
   ctx.restore();
 }
-function drawThing(b,x,y,w,rot,alpha){if(ITEMS[b.type])drawItem(b,x,y,w,rot,alpha);else drawBrick(x,y,w,b.type,b.col,rot,alpha);}
-function drawBrick(x,y,w,type,col,rot,alpha){
+function drawThing(b,x,y,w,rot,alpha,roll){if(ITEMS[b.type])drawItem(b,x,y,w,rot,alpha);else drawBrick(x,y,w,b.type,b.col,rot,alpha,roll);}
+function drawBrick(x,y,w,type,col,rot,alpha,roll){
   w*=1.22;const h=w*.25;ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);ctx.globalAlpha=alpha==null?1:alpha;
+  // tumbling end over end: stands up tall on its edge, then lands flat again
+  let flip=false;if(roll!=null){const st=Math.abs(Math.sin(roll));flip=Math.cos(roll)<0;ctx.translate(0,-st*h*.9);ctx.scale(1,1+1.5*st);}
+  const spec=col==='spec';if(spec)col='#A24BFF';
   ctx.fillStyle='rgba(59,35,32,.22)';ctx.beginPath();ctx.ellipse(0,h*.55,w*.5,h*.22,0,0,7);ctx.fill();
   let base=col,top;
   if(type==='g'){base='#F2B705';}else if(type==='s'){base='#8DA63A';}
-  ctx.fillStyle=shade(base,-.28);rr(ctx,-w/2,-h/2+h*.16,w,h,h*.38);ctx.fill();
+  ctx.fillStyle=spec?specGrad(ctx,-w/2,w/2,-.3):shade(base,-.28);rr(ctx,-w/2,-h/2+h*.16,w,h,h*.38);ctx.fill();
   if(type==='g'){top=ctx.createLinearGradient(0,-h/2,0,h/2);top.addColorStop(0,'#FFF3A6');top.addColorStop(1,'#F5B800');}else top=base;
-  ctx.fillStyle=type==='n'?shade(base,.25):top;rr(ctx,-w/2,-h/2,w,h,h*.38);ctx.fill();ctx.strokeStyle=type==='n'?'#FFFFFF':shade(base,-.45);ctx.lineWidth=2;ctx.stroke();
-  ctx.fillStyle='rgba(255,255,255,.55)';rr(ctx,-w*.42,-h*.34,w*.6,h*.22,h*.11);ctx.fill();
+  ctx.fillStyle=spec?specGrad(ctx,-w/2,w/2,flip?-.12:.15):type==='n'?shade(base,flip?-.08:.25):top;rr(ctx,-w/2,-h/2,w,h,h*.38);ctx.fill();ctx.strokeStyle=type==='n'?'#FFFFFF':shade(base,-.45);ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.55)';rr(ctx,-w*.42,flip?h*.12:-h*.34,w*.6,h*.22,h*.11);ctx.fill();
   if(type==='s'){ctx.strokeStyle='#3d4a12';ctx.lineWidth=Math.max(1.5,w*.04);const e=w*.12;for(const sx of[-1,1]){ctx.beginPath();ctx.moveTo(sx*w*.18-e/2,-e/2);ctx.lineTo(sx*w*.18+e/2,e/2);ctx.moveTo(sx*w*.18+e/2,-e/2);ctx.lineTo(sx*w*.18-e/2,e/2);ctx.stroke();}ctx.beginPath();ctx.arc(0,h*.32,w*.1,Math.PI*1.1,Math.PI*1.9);ctx.stroke();}
   if(type==='g'){ctx.fillStyle='#fff';const t=S.wt*6;ctx.globalAlpha*=.6+.4*Math.sin(t);star(w*.28,-h*.12,w*.09);}
   ctx.restore();
@@ -1071,6 +1084,16 @@ function drawStage(ti){
   ctx.fillStyle=th.roller;rr(ctx,rx0,G.yT-3,rx1-rx0,8,4);ctx.fill();
   for(const l of act)drawBelt(l,true,th);
 }
+// a notice that floats above anything needing more than one bite
+function biteTag(b,x,y){
+  const age=S.gt-b.t0,pop=1+.5*Math.max(0,1-age*3),t=b.hp>1?b.hp+' BITES!':'1 MORE BITE!';
+  ctx.save();ctx.translate(x,y+Math.sin(S.wt*6)*3);ctx.scale(pop,pop);ctx.font='700 13px Fredoka,system-ui';
+  const w=ctx.measureText(t).width+16;ctx.fillStyle=b.type==='cake'?'#E8326B':'#2A6FD6';rr(ctx,-w/2,-12,w,22,11);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-5,10);ctx.lineTo(0,16);ctx.lineTo(5,10);ctx.fill();
+  ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,0,0);
+  for(let i=0;i<b.hp;i++){ctx.fillStyle='#FFD426';ctx.beginPath();ctx.arc(-((b.hp-1)*7)/2+i*7,-17,2.6,0,7);ctx.fill();}
+  ctx.restore();
+}
 function badge(t,col,i){ctx.save();ctx.font='700 15px Fredoka,system-ui';const w=ctx.measureText(t).width+22,x=G.W/2-w/2,y=G.yT+(G.yB-G.yT)*.12+i*32;ctx.fillStyle=col;rr(ctx,x,y,w,26,13);ctx.fill();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,G.W/2,y+14);ctx.restore();}
 function draw(){
   ctx.setTransform(G.dpr,0,0,G.dpr,0,0);
@@ -1084,7 +1107,9 @@ function draw(){
   }else drawStage(S.theme);
   // bricks far → near
   const ride=S.bricks.filter(b=>b.st==='ride').sort((a,b)=>a.p-b.p);
-  for(const b of ride){const p=Math.min(b.p,1.05);const pop=1;drawThing(b,xAt(b.lane,Math.max(0,Math.min(p,1))),yAt(Math.max(0,Math.min(p,1)))-hwAt(Math.max(0,p))*.3,hwAt(Math.max(0,p))*1.5*pop,Math.sin(S.wt*3+b.wob)*.03);}
+  for(const b of ride){const p=Math.min(b.p,1.05),q=Math.max(0,Math.min(p,1)),bx=xAt(b.lane,q),by=yAt(q)-hwAt(Math.max(0,p))*.3,bw=hwAt(Math.max(0,p))*1.5;
+    drawThing(b,bx,by,bw,Math.sin(S.wt*3+b.wob)*.03,1,b.p*Math.PI*5);
+    if(ITEMS[b.type]&&ITEMS[b.type].hp>1)biteTag(b,bx,by-bw*(b.type==='cake'?1.15:.75));}
   drawAir(S.theme);
   if(!D3)for(const d of S.disp)drawDispenser(d);
   drawMouth();
@@ -1304,8 +1329,11 @@ const D3=(()=>{
       o.root.position.set(xAt(d.x,0),-(G.yT+4-d.enter*G.H*.3),0);o.root.scale.setScalar(sc);
       // spin 360 then flip the head back as the brick comes out
       const k=d.ejT==null?9:d.ejT/(d.ejD||EJ),ease=t=>t<.5?2*t*t:1-2*(1-t)*(1-t);
-      o.body.rotation.y=-0.42+(k<.5?ease(k/.5)*Math.PI*2:0);
-      o.pivot.rotation.x=k>=.4&&k<1.15?-Math.sin(Math.PI*clamp((k-.4)/.75,0,1))*1.0:0;
+      const REST=-0.3,aim=(d.aim||0)*0.62;let yaw=REST;
+      if(k<.55){const u=k/.55;yaw=lerp(REST,aim,ease(u))+Math.sin(u*Math.PI*2)*0.85*Math.sin(u*Math.PI);}
+      else if(k<1.15)yaw=aim;else if(k<1.6)yaw=lerp(aim,REST,ease((k-1.15)/.45));
+      o.body.rotation.y=yaw;
+      o.pivot.rotation.x=k>=.5&&k<1.15?-Math.sin(Math.PI*clamp((k-.5)/.65,0,1))*1.0:0;
       // little jig after each drop: hop and sway side to side, settling down
       const jt=d.ejT==null?9:d.ejT-(d.ejD||EJ),dc=d.danceT==null?9:d.danceT;
       if(dc<1.8){const a=Math.min(1,(1.8-dc)/.5),w=Math.sin(dc*Math.PI*4);   // level-up dance
@@ -1327,7 +1355,7 @@ const D3=(()=>{
       const m=tab(n++);if(k<.5||i<0||!pool[i]){m.visible=false;continue;}
       pool[i].root.updateMatrixWorld(true);pool[i].slot.getWorldPosition(v);
       const ex=xAt(j.e.lane,0),ey=-(yAt(0)-hwAt(0)*.3),w=hwAt(0)*1.5;
-      m.visible=true;m.material.color.set(j.e.type==='g'?'#F2B705':j.e.type==='s'?'#8DA63A':j.e.col||(ITEMS[j.e.type]&&ITEMS[j.e.type].col)||'#FFFFFF');
+      m.visible=true;m.material.color.set(j.e.type==='g'?'#F2B705':j.e.type==='s'?'#8DA63A':j.e.col==='spec'?SPEC[(j.e.lane+9)%7]:j.e.col||(ITEMS[j.e.type]&&ITEMS[j.e.type].col)||'#FFFFFF');
       m.position.set(lerp(v.x,ex,u),lerp(v.y,ey,u*u)+Math.sin(Math.PI*u)*G.DH*.12,v.z+60);
       {const q=lerp(sc*1.4,w,u),lg=!ITEMS[j.e.type];m.scale.set(q*(lg?1.4:1),q*(lg?.5:1),q);}m.rotation.set((1-u)*1.2,(1-u)*-0.42,0);
     }
