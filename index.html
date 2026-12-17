@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script async src="/metrics/?id=G-JP9CPJEPZY"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-JP9CPJEPZY');</script>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Sugar Brick Road – eat the sugar bricks with your face</title>
 <meta name="description" content="Sugar Brick Road: a camera game you play with your face. Turn your head to pick a conveyor and open your mouth to eat the sugar bricks before they fall off.">
 <link rel="canonical" href="https://sugarbrickroad.com/">
@@ -22,7 +22,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);color:var(--ink);font:500 14px/1.3 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
 body.home{background:#CFEEFF url(/splash.svg) center bottom/cover no-repeat}
 #c,#c3{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
-body.game,body.game *{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}body.game button,body.game .ov{touch-action:manipulation}
+html,body{touch-action:manipulation}body.game,body.game *{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}body.game button,body.game .ov{touch-action:manipulation}
 #c3{pointer-events:none;display:none}
 body.home #c{visibility:hidden}
 h1,h2,.big,.disp{font-family:var(--head)}
@@ -1289,9 +1289,8 @@ function goHome(){
   $('banner').style.display='none';$('lost').style.display='none';stopCamera();renderHs($('hsList'));
 }
 // no pinch or double-tap zoom while playing (iOS ignores user-scalable=no, so block the gestures too)
-const VP=document.querySelector('meta[name=viewport]'),VP0=VP.content;
-function lockZoom(on){VP.content=on?VP0+',maximum-scale=1,user-scalable=no':VP0;}
-const inPlay=()=>document.body.classList.contains('game');
+function lockZoom(){}
+const inPlay=()=>true; // zoom is blocked on every screen
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>{if(inPlay())e.preventDefault();},{passive:false}));
 document.addEventListener('touchmove',e=>{if(inPlay()&&(e.touches.length>1||e.scale&&e.scale!==1))e.preventDefault();},{passive:false});
 let lastTouchEnd=0;document.addEventListener('touchend',e=>{const n=Date.now();if(inPlay()&&n-lastTouchEnd<350&&!e.target.closest('button,a,input'))e.preventDefault();lastTouchEnd=n;},{passive:false});
