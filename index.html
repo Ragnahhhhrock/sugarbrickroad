@@ -157,7 +157,10 @@ body.game.touch.lv1 #tapHint{display:block}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin:8px 0;font-size:13px}
 .stats b{font-variant-numeric:tabular-nums}
 .name{display:flex;gap:6px;align-items:center;margin:8px 0;font-size:13px}
-.name input{flex:1;min-height:40px;border-radius:10px;border:2px solid rgba(var(--tint),.2);padding:0 10px;font:inherit;font-weight:700;color:var(--ink);background:rgba(255,255,255,.6);-webkit-user-select:text;user-select:text}
+#oSave{min-height:40px;border:0;border-radius:10px;padding:0 12px;font:inherit;font-weight:700;font-size:13px;color:#fff;background:#8D4FD6;white-space:nowrap}
+#oSave.done{background:#58C2AE}
+.menub{background:#fff!important;color:var(--ink)!important;border:2px solid rgba(var(--tint),.25)!important;box-shadow:0 5px 0 rgba(59,35,32,.18)!important;margin-top:8px}
+.name input{flex:1;min-width:0;width:0;min-height:40px;border-radius:10px;border:2px solid rgba(var(--tint),.2);padding:0 10px;font:inherit;font-weight:700;color:var(--ink);background:rgba(255,255,255,.6);-webkit-user-select:text;user-select:text}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 14px;border-radius:12px;font-weight:700;display:none;z-index:9}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -240,12 +243,12 @@ body.game.touch.lv1 #tapHint{display:block}
   <div id="oScore">0</div>
   <div id="oNew"></div>
   <div class="stats"><span>Level <b id="oLvl">1</b></span><span>Bricks eaten <b id="oEat">0</b></span><span>Best combo <b id="oCombo">0</b></span><span>Golden <b id="oGold">0</b></span></div>
-  <label class="name">Name <input id="oName" maxlength="14" autocomplete="nickname"></label>
+  <div class="name" id="oSaveRow"><label for="oName">Name</label><input id="oName" maxlength="14" autocomplete="nickname"><button id="oSave" type="button">SAVE SCORE</button></div>
   <div id="oDaily"><div class="lbl">Today's challenge</div><ol id="dList" class="hs"></ol></div>
   <button id="oAgain" class="big">PLAY AGAIN</button>
   <button id="oShare" class="big shareb">&#128227; SHARE MY SCORE</button>
   <div class="row soc"><button id="sIg" type="button">IG Story</button><a id="sFb" target="_blank" rel="noopener">Facebook</a><a id="sWa" target="_blank" rel="noopener">WhatsApp</a><button id="sImg" type="button">Save pic</button></div>
-  <button id="oMenu" class="ghost">Menu</button>
+  <button id="oMenu" class="big menub">QUIT TO MAIN MENU</button>
 </div></div>
 <div id="toast"></div>
 
@@ -1318,6 +1321,7 @@ function showOver(){
   $('oNew').textContent=S.score>0&&S.score>best?'NEW PERSONAL BEST!':'';
   if(S.snap){$('snapImg').src=snapCv.toDataURL('image/jpeg',.85);$('snapImg').style.display='block';}else $('snapImg').style.display='none';
   $('oDaily').style.display=S.daily?'block':'none';if(S.daily){$('dList').innerHTML='';showDaily();}
+  $('oSaveRow').style.display=S.practice||S.score<=0?'none':'flex';$('oSave').textContent='SAVE SCORE';$('oSave').classList.remove('done');
   setShareLinks();saveScore();show('over',true);
 }
 function saveScore(){
@@ -1335,8 +1339,11 @@ function showDaily(){if(!S.daily)return;$('oDaily').style.display='block';
   fetch('/api/scores?limit=5&day='+S.daily,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.scores)hsDraw($('dList'),j.scores,store.get(MINE,[]));}).catch(()=>{});}
 function renameScore(e){if(!e.gid){e.pendingName=true;return;}e.pendingName=false;
   fetch('/api/scores',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:e.gid,token:e.tok,name:e.name})}).catch(()=>{});}
-$('oName').addEventListener('change',()=>{const v=($('oName').value||'Player').trim().slice(0,14)||'Player';try{localStorage.setItem('sbr-name',v);}catch(e){}
-  if(S.hsEntry){const a=hsLoad();const m=a.find(x=>x.t===S.hsEntry.t&&x.score===S.hsEntry.score);if(m){m.name=v;store.set(HSK,a);}S.hsEntry.name=v;renameScore(S.hsEntry);}});
+function commitName(){const v=($('oName').value||'Player').trim().slice(0,14)||'Player';try{localStorage.setItem('sbr-name',v);}catch(e){}
+  if(S.hsEntry){const a=hsLoad();const m=a.find(x=>x.t===S.hsEntry.t&&x.score===S.hsEntry.score);if(m){m.name=v;store.set(HSK,a);}S.hsEntry.name=v;renameScore(S.hsEntry);}}
+$('oName').addEventListener('change',commitName);
+$('oName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('oSave').click();}});
+$('oSave').onclick=()=>{$('oName').blur();commitName();const b=$('oSave');b.textContent='SAVED \u2713';b.classList.add('done');toast('Score saved as '+(S.hsEntry?S.hsEntry.name:'Player'));ev('save_score',{score:S.score});};
 
 /* ---------- camera setup + calibration ---------- */
 const SU={step:0,t:0,acc:[],min:0,max:0,jmax:0,jbase:0,full:true};
