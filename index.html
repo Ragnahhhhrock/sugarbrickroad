@@ -1280,15 +1280,7 @@ const D3=(()=>{
   const M=(c,r=.55,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
   const STEM_TOP=7.6,Y0=0.2,HT=STEM_TOP-Y0;
   const skin=M(0xf2b79b,.6),white=M(0xf6f3ec,.9),red=M(0xd4222b,.55),black=M(0x1a1a1a,.4);
-  function smileyTex(){const c=document.createElement('canvas');c.width=1024;c.height=512;const x=c.getContext('2d'),cx=256,cy=256;
-    x.fillStyle='#ffd91a';x.fillRect(0,0,1024,512);x.lineWidth=5;x.strokeStyle='#222';
-    [-1,1].forEach(s=>{const ex=cx+s*62,ey=cy-70;x.fillStyle='#fff';x.beginPath();x.ellipse(ex,ey,40,52,0,0,7);x.fill();x.stroke();
-      x.fillStyle='#2f8fe8';x.beginPath();x.ellipse(ex-s*4,ey+4,27,34,0,0,7);x.fill();x.fillStyle='#111';x.beginPath();x.arc(ex-s*4,ey+6,14,0,7);x.fill();
-      x.fillStyle='#fff';x.beginPath();x.arc(ex-s*4-8,ey-6,7,0,7);x.fill();x.strokeStyle='#222';x.lineWidth=7;x.beginPath();x.arc(ex,ey-62,38,Math.PI*1.12,Math.PI*1.88);x.stroke();x.lineWidth=5;});
-    x.save();const mouth=()=>{x.beginPath();x.moveTo(cx-125,cy-8);x.quadraticCurveTo(cx,cy+10,cx+125,cy-8);x.quadraticCurveTo(cx+110,cy+105,cx,cy+105);x.quadraticCurveTo(cx-110,cy+105,cx-125,cy-8);x.closePath();};
-    mouth();x.fillStyle='#2a1010';x.fill();x.clip();x.fillStyle='#fff';x.fillRect(cx-130,cy-14,260,34);x.fillStyle='#e0303a';x.beginPath();x.ellipse(cx,cy+100,58,30,0,0,7);x.fill();x.restore();
-    x.lineWidth=5;x.strokeStyle='#222';mouth();x.stroke();return c;}
-  const HEADS={
+    const HEADS={
     santa:{stem:0xc8202a,build(sph,head,plate){const cheek=M(0xef8f8a,.7),nose=M(0xe58a80,.5);plate(M(0xe9e3d6,.6));
       sph(1,white,0,1.0,0.1,1.25,1.05,0.95);sph(0.95,white,0,2.0,-0.05,1.1,1.0,0.95);sph(0.85,skin,0,2.0,0.55,1,0.95,0.9);
       [-1,1].forEach(s=>{sph(0.2,cheek,s*0.55,1.85,1.05,1,0.8,0.6);const mo=sph(0.42,white,s*0.4,1.55,1.05,1.15,0.6,0.8);mo.rotation.z=-s*0.25;
@@ -1296,8 +1288,15 @@ const D3=(()=>{
       sph(0.2,nose,0,1.86,1.3);
       const brim=new THREE.Mesh(new THREE.TorusGeometry(0.9,0.24,14,36),white);brim.rotation.x=Math.PI/2+0.1;brim.scale.y=0.95;brim.position.set(0,2.62,0.45);head.add(brim);
       const hat=new THREE.Mesh(new THREE.ConeGeometry(0.96,1.7,28),red);hat.position.set(0,3.4,0.16);hat.rotation.x=-0.35;head.add(hat);sph(0.3,white,0,4.22,-0.14);}},
-    smiley:{stem:0xffd21a,build(sph,head,plate){plate(M(0xffd21a,.4));const tex=new THREE.CanvasTexture(smileyTex());
-      const m=new THREE.Mesh(new THREE.SphereGeometry(1.3,48,32),new THREE.MeshStandardMaterial({map:tex,roughness:.35}));m.position.set(0,1.55,0.25);m.scale.z=0.95;head.add(m);}},
+    snowman:{stem:0x6fc3ee,build(sph,head,plate){const snow=M(0xffffff,.8),coal=M(0x262626,.5),carrot=M(0xff8a1c,.5),scarf=M(0xd4222b,.6),cheek=M(0xffb3c6,.7),C=new THREE.Vector3(0,1.45,0.25),Rr=1.2;plate(M(0x6fc3ee,.5));
+    sph(Rr,snow,C.x,C.y,C.z);const onS=(x,y,r,m,sx,sy,sz)=>sph(r,m,x,y,C.z+Math.sqrt(Math.max(0,Rr*Rr-x*x-(y-C.y)*(y-C.y)))-r*.4,sx,sy,sz);
+    [-1,1].forEach(s=>{onS(s*0.4,1.82,0.13,coal,1,1.15,0.6);onS(s*0.72,1.32,0.2,cheek,1,0.75,0.5);});
+    for(let i=0;i<5;i++){const x=(i-2)*0.21;onS(x,1.0+x*x*0.9,0.075,coal);}
+    const nose=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.9,16),carrot);nose.rotation.x=Math.PI/2;nose.position.set(0,1.5,C.z+Rr+0.35);head.add(nose);
+    const sc=new THREE.Mesh(new THREE.TorusGeometry(0.98,0.22,12,32),scarf);sc.rotation.x=Math.PI/2;sc.position.set(0,0.42,0.25);head.add(sc);
+    const tail=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.75,0.12),scarf);tail.position.set(0.55,0.0,1.15);tail.rotation.z=0.25;head.add(tail);
+    const cyl=(rt,rb,h,y,m)=>{const c=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,28),m);c.position.set(0,y,0.15);c.rotation.x=-0.12;head.add(c);};
+    cyl(1.05,1.05,0.12,2.5,coal);cyl(0.66,0.7,1.15,3.1,coal);cyl(0.72,0.72,0.24,2.7,scarf);sph(0.14,M(0x33aa55,.6),0.45,2.85,0.75);}},
     horse:{stem:0xf27fb0,build(sph,head,plate){const coat=M(0xd9983f,.55),mane=M(0xf1dfa6,.7),nosec=M(0xbdb4a6,.55);plate(coat);
       sph(1.0,coat,0,0.95,-0.15,0.95,1.1,1.0);sph(0.88,coat,0,1.75,0.3,1,1.02,1.0);const mz=sph(0.56,coat,0,1.4,1.15,0.9,0.85,1.3);mz.rotation.x=0.25;sph(0.34,nosec,0,1.25,1.85,1,0.85,0.8);
       [-1,1].forEach(s=>{sph(0.075,black,s*0.62,1.95,0.85,0.8,1,0.6);sph(0.05,black,s*0.14,1.27,2.13,1,1,0.6);const ear=new THREE.Mesh(new THREE.ConeGeometry(0.2,0.6,12),coat);ear.position.set(s*0.5,2.75,0.1);ear.rotation.z=-s*0.15;head.add(ear);});
@@ -1332,7 +1331,7 @@ const D3=(()=>{
     roll.visible=false;body.add(roll);
     scene.add(root);return{root,body,pivot,slot,roll};
   }
-  const KINDS=['santa','smiley','horse'],pool=[],tabs=[];
+  const KINDS=['santa','snowman','horse'],pool=[],tabs=[];
   const TG=(()=>{const w=1,h=.56,r=.2,s=new THREE.Shape();s.moveTo(-w/2+r,-h/2);s.lineTo(w/2-r,-h/2);s.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);s.lineTo(w/2,h/2-r);s.quadraticCurveTo(w/2,h/2,w/2-r,h/2);s.lineTo(-w/2+r,h/2);s.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);s.lineTo(-w/2,-h/2+r);s.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);
     const g=new THREE.ExtrudeGeometry(s,{depth:.3,bevelEnabled:true,bevelThickness:.06,bevelSize:.05,bevelSegments:2,curveSegments:6});g.center();return g;})();
   function tab(i){if(!tabs[i]){tabs[i]=new THREE.Mesh(TG,M(0xffffff,.35));scene.add(tabs[i]);}return tabs[i];}

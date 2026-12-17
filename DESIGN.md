@@ -33,6 +33,6 @@ Brick colours on the road: Strawberry, Lemon, Mint, Grape, Orange `#FF8A1C`, Bub
 - Character swipe: short filtered-noise whoosh plus a candy "tick".
 
 ## Logo and full design system
-- `logo.svg`: "SUGAR BRICK ROAD" with every letter built from sugar bricks, on a candy road with Smiley and Pony dispensers; a big Santa dispenser shoots the wordmark out of its mouth on a candy rainbow, and bricks burst outward. Generated from Fredoka glyph outlines.
+- `logo.svg`: "SUGAR BRICK ROAD" with every letter built from sugar bricks, on a candy road with Snowman and Pony dispensers; a big Santa dispenser shoots the wordmark out of its mouth on a candy rainbow, and bricks burst outward. Generated from Fredoka glyph outlines.
 - Home screen: logo over `splash.svg`, cream card at the bottom with a looping three-step how-to-play animation (reduced motion shows a static list).
 - Full design system (tokens, components, characters, bricks): https://claude.ai/artifact/NKEGyKc3BB6Fu4W4WbRCAz
