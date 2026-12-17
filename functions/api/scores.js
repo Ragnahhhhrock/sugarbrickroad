@@ -26,7 +26,7 @@ export async function onRequestPost({ request, env }) {
 
   const score = b.score | 0, level = b.level | 0, eaten = b.eaten | 0;
   // sanity limits: a brick is worth at most 55 points at x5
-  if (score <= 0 || score > 10000000 || level < 1 || level > 999 || eaten < 0 || score > (eaten + 40) * 275 + 500) {
+  if (score <= 0 || score > 10000000 || level < 1 || level > 999 || eaten < 0 || score > (eaten + 40) * 600 + 500) {
     return json({ error: 'invalid score' }, 400);
   }
   const device = b.device === 'mobile' ? 'mobile' : 'desktop';
