@@ -452,7 +452,21 @@ function parallax(k){return -((S.faceX||1)-V.lc)*G.W*k;}
 function drawDepthBack(ti){
   const D=depthFor(ti),t=S.wt;
   ctx.save();ctx.translate(parallax(.035),0);for(const p of D.crowd)critter(ctx,p.kind,p.col,p.x,p.y,p.s,t,p.ph);ctx.restore();
-  for(const p of D.props){ctx.save();ctx.translate(parallax(.03*p.d),0);prop(ctx,p.kind,p.x,p.y,p.s,p.i);ctx.restore();}
+  drawSideline(ti);
+}
+// both sides of the conveyors are lined with the stage's characters and objects, alternating, all dancing side to side
+function drawSideline(ti){
+  const th=THEMES[ti],pk=th.props||['lolly'],ck=th.crowd||['bear'],t=S.wt,L=S.P.lanes.filter(l=>laneAppear(l)>.5);if(!L.length)return;
+  const lo=Math.min(...L),hi=Math.max(...L),N=8;
+  for(let i=0;i<N;i++){const p=.06+i/(N-1)*.92,hw=hwAt(p),y=yAt(p)+2,rail=3+hw*.06;
+    for(const side of[-1,1]){
+      const isChar=((i+(side>0?1:0))&1)===0,k=i*2+(side>0?1:0),ph=k*1.7+ti;
+      const sz=isChar?hw*1.15+8:hw*1.35+10,edge=side<0?xAt(lo,p)-hw-rail:xAt(hi,p)+hw+rail;
+      const sway=Math.sin(t*4+ph),x=edge+side*sz*.42+sway*sz*.12;
+      if(x<-sz*.5||x>G.W+sz*.5)continue;
+      if(isChar)critter(ctx,ck[k%ck.length],PAL[(k*3+ti)%8],x,y,sz,t,ph);
+      else{const kind=pk[k%pk.length];ctx.save();ctx.translate(x,y);ctx.rotate(sway*.12);if(kind==='cane'&&side<0)ctx.scale(-1,1);prop(ctx,kind,0,0,sz,k);ctx.restore();}
+    }}
 }
 function drawAir(ti){
   const kind=depthFor(ti).air,t=S.wt,W=G.W,H=G.H,n=kind==='snow'?46:26;ctx.save();ctx.translate(parallax(.07),0);
