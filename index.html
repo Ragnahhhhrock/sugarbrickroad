@@ -730,6 +730,11 @@ const D3=(()=>{
       const k=d.ejT==null?9:d.ejT/(d.ejD||EJ),ease=t=>t<.5?2*t*t:1-2*(1-t)*(1-t);
       o.body.rotation.y=-0.42+(k<.5?ease(k/.5)*Math.PI*2:0);
       o.pivot.rotation.x=k>=.4&&k<1.15?-Math.sin(Math.PI*clamp((k-.4)/.75,0,1))*1.0:0;
+      // little jig after each drop: hop and sway side to side, settling down
+      const jt=d.ejT==null?9:d.ejT-(d.ejD||EJ);
+      if(jt>=0&&jt<.45){const ph=jt/.45,a=1-ph,w=Math.sin(ph*Math.PI*4);
+        o.root.position.x+=w*G.W*.028*a;o.root.position.y+=Math.abs(w)*G.DH*.12*a;o.root.rotation.z=-w*.32*a;}
+      else o.root.rotation.z=0;
     });
     // bricks on their way out of a dispenser
     let n=0;const v=new THREE.Vector3();
