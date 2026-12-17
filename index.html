@@ -333,27 +333,27 @@ const SFX={
 /* ---------- music: Sugar Rush playlist, looped, with beat maps for syncing ---------- */
 const MUS=(()=>{
   const keys=['sugar-rush-1','sugar-rush-2','sugar-rush-factory'];
-  const els=[new Audio(),new Audio()];els.forEach(e=>{e.preload='auto';e.volume=.75;e.setAttribute('playsinline','');});
-  const M={on:store.get('sbr-music',true),i:0,cur:0,base:null,beats:null,unlocked:false,els};
+  // one audio element only, so two tracks can never play at once
+  const el=new Audio();el.preload='auto';el.volume=.75;el.setAttribute('playsinline','');
+  const M={on:store.get('sbr-music',true),i:0,base:null,beats:null,unlocked:false,el};
   fetch('/music/beats.json').then(r=>r.json()).then(j=>{M.beats=j;}).catch(()=>{});
   const src=i=>'/music/'+keys[i%keys.length]+'.m4a';
-  els[0].src=src(0);els[1].src=src(1);
-  function el(){return els[M.cur];}
-  els.forEach((e,n)=>e.addEventListener('ended',()=>{
-    if(n!==M.cur)return;
-    M.i=(M.i+1)%keys.length;M.cur^=1;M.base=null;
-    const nx=el();if(nx.src.indexOf(keys[M.i])<0)nx.src=src(M.i);
-    if(M.want)nx.play().catch(()=>{});
-    e.src=src(M.i+1);e.load();     // preload the track after this one
-  }));
-  M.unlock=()=>{if(M.unlocked)return;M.unlocked=true;els.forEach(e=>{e.muted=true;const p=e.play();if(p)p.then(()=>{e.pause();e.currentTime=0;e.muted=false;}).catch(()=>{e.muted=false;});});};
-  M.playing=()=>{const e=el();return M.on&&!e.paused&&e.readyState>=2;};
+  const prefetch=i=>{try{fetch(src(i)).catch(()=>{});}catch(e){}};
+  el.src=src(0);
+  el.addEventListener('ended',()=>{
+    M.i=(M.i+1)%keys.length;M.base=null;el.src=src(M.i);
+    if(M.want)el.play().catch(()=>{});
+    prefetch(M.i+1);
+  });
+  el.addEventListener('playing',()=>{if(!M.pre){M.pre=1;prefetch(1);}});
+  M.unlock=()=>{if(M.unlocked)return;M.unlocked=true;el.muted=true;el.play().catch(()=>{});};
+  M.playing=()=>M.on&&!el.paused&&!el.muted&&el.readyState>=2;
   // keep game time and track time locked together: base = game time when the track was at 0
   M.tick=(want,gt)=>{
-    M.want=want&&M.on;const e=el();
-    if(M.want&&e.paused)e.play().catch(()=>{});
-    else if(!M.want&&!e.paused)e.pause();
-    if(M.playing()){const b=gt-e.currentTime;M.base=M.base==null||Math.abs(b-M.base)>.25?b:lerp(M.base,b,.05);}
+    M.want=want&&M.on;
+    if(M.want){el.muted=false;if(el.paused)el.play().catch(()=>{});}
+    else if(!el.paused)el.pause();
+    if(M.playing()){const b=gt-el.currentTime;M.base=M.base==null||Math.abs(b-M.base)>.25?b:lerp(M.base,b,.05);}
     else M.base=null;
   };
   function trackBeats(i){const t=M.beats&&M.beats[keys[i%keys.length]];return t||null;}
@@ -366,7 +366,7 @@ const MUS=(()=>{
   };
   // where we are relative to the beat, for the on-beat pulse
   M.sinceBeat=gt=>{const bs=M.beatsBetween(gt-1.2,gt);return bs&&bs.length?gt-bs[bs.length-1]:null;};
-  M.set=on=>{M.on=on;store.set('sbr-music',on);if(!on)el().pause();};
+  M.set=on=>{M.on=on;store.set('sbr-music',on);if(!on)el.pause();};
   return M;
 })();
 function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}}
