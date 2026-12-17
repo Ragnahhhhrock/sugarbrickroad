@@ -135,6 +135,9 @@ body.game #hud{display:flex}
 #hScore{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;font-family:var(--head)}
 #hLvl{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.65}
 #hMult{font-weight:800;color:var(--straw);font-size:13px}
+#hMod{display:none;margin-top:3px;font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#fff;background:#8D4FD6;border-radius:8px;padding:2px 7px;width:max-content}
+#hMod.on{display:block}#hMod.boss{background:#E8326B}
+#hBoss{display:block;height:6px;margin:3px 0 1px;border-radius:3px;background:#FFD426;width:100%;transition:width .25s}
 #teeth{display:flex;gap:2px;justify-content:center;margin-top:2px}
 #teeth svg{width:20px;height:22px}
 #teeth svg.gone{opacity:.18}
@@ -222,7 +225,7 @@ body.game.touch.lv1 #tapHint{display:block}
 </div></div>
 
 <div id="hud">
-  <div class="chip"><span id="hLvl">Level 1</span><b id="hScore">0</b><span id="hMult"></span><div id="cMeter" aria-hidden="true"><i></i></div></div>
+  <div class="chip"><span id="hLvl">Level 1</span><b id="hScore">0</b><span id="hMult"></span><span id="hMod"></span><div id="cMeter" aria-hidden="true"><i></i></div></div>
   <div class="chip" aria-label="Teeth left"><div id="teeth"></div></div>
   <div id="hBtns"><button id="hMusic" class="chip" aria-label="Music on" aria-pressed="true">&#9835;</button><button id="hPause" class="chip" aria-label="Pause">II</button></div>
 </div>
@@ -696,6 +699,38 @@ const S={mode:'touch',phase:'home',gt:0,wt:0,level:1,score:0,combo:0,bestCombo:0
 const snapCv=document.createElement('canvas');snapCv.width=snapCv.height=320;const snapCtx=snapCv.getContext('2d');
 
 function params(L){
+  const P=params0(Math.min(L,12)),lp=loopOf(L);
+  if(lp){P.tr=Math.max(1.15,P.tr*Math.pow(.93,lp));P.gap=Math.max(.36,P.gap*Math.pow(.95,lp));P.quota+=2*lp;P.sour=Math.min(.3,P.sour+.02*lp);
+    const tw=twistOf(L);if(tw&&tw.turbo)P.tr=Math.max(1.05,P.tr*.86);}
+  if(isBossL(L)){P.reload=.3;P.sour=Math.max(P.sour,.08);P.quota+=4;}
+  return P;
+}
+/* ---------- after level 12: remix loops, level rules and boss dispensers ---------- */
+const loopOf=L=>L>12?Math.floor((L-1)/12):0;
+const TWISTS=[{name:'NIGHT MODE',night:1},{name:'TURBO BELTS',turbo:1},{name:'NIGHT + TURBO',night:1,turbo:1}];
+const twistOf=L=>{const lp=loopOf(L);return lp?TWISTS[(lp-1)%TWISTS.length]:null;};
+const isBossL=L=>L>=4&&L%4===0;
+const BNAME={santa:'Santa',snowman:'Snowman',horse:'Pony',robo:'Robo',penguin:'Penguin',pumpkin:'Pumpkin',bunny:'Bunny',dino:'Dino'};
+const ONLY=[['WHITE','#FFFFFF'],['PINK','#FF6FB0'],['PURPLE','#8D4FD6']];
+const MODS=[
+  {id:'only',name:'PICKY EATER'},
+  {id:'boost',name:'SPEED-UP',txt:'Bricks speed up halfway down the belt!'},
+  {id:'ghost',name:'GHOST BRICKS',txt:'See-through bricks vanish before they reach you'},
+  {id:'sour',name:'SOUR STORM',txt:'Extra sour bricks. Keep your mouth shut!'},
+  {id:'gold',name:'GOLD RUSH',txt:'Golden bricks everywhere!'}];
+function modFor(L){
+  if(L<6||isBossL(L))return null;
+  const m=Object.assign({},MODS[Math.floor(GR()*MODS.length)]);
+  if(m.id==='only'){const o=ONLY[Math.floor(GR()*ONLY.length)];m.col=o[1];m.name='ONLY '+o[0];m.txt='Only eat '+o[0].toLowerCase()+' bricks. The rest are rotten!';m.dec=ONLY.filter(x=>x!==o).map(x=>x[1]);}
+  return m;
+}
+function bossDown(){
+  const b=S.disp[0],bonus=250*(1+loopOf(S.level)+Math.floor(S.level/4));S.score+=bonus;
+  const x=xAt(b?b.x:1,0);for(let i=0;i<60;i++){const a=Math.random()*Math.PI*2,v=rnd(150,600);S.parts.push({x,y:G.yT-G.DH*.6,vx:Math.cos(a)*v,vy:Math.sin(a)*v-150,l:rnd(.7,1.5),c:i&1?'#FFD426':PAL[i%8],s:rnd(6,14),star:1,rot:rnd(0,3),vr:rnd(-8,8),g:300});}
+  S.bossWin='BOSS DEFEATED! +'+bonus;SFX.gold();buzz([40,30,90]);ev('boss_down',{level:S.level,bonus});
+  S.disp=S.dispSave||[];S.dispSave=null;S.boss=null;S.disp.forEach(d=>{d.enter=1;d.refS=null;d.refE=null;});
+}
+function params0(L){
   if(L<=0)return{lanes:[1],nd:1,tr:4.4,gap:2.4,turn:.8,reload:.95,sour:0,gold:0,quota:6};
   return{
     lanes:L<=1?[1]:L===2?[1,2]:L<8?[0,1,2]:L<11?[0,1,2,3]:[-1,0,1,2,3],
@@ -720,13 +755,14 @@ function castFor(L,nd){
 }
 
 function newGame(){
-  Object.assign(S,{rev:{},scroll:{},slowT:0,revT:0,cheer:null,cheerCool:0,firstEat:false,rush:false,gt:0,level:-1,score:0,combo:0,bestCombo:0,eaten:0,gold:0,teeth:5,bricks:[],plan:[],disp:[],parts:[],pops:[],ejects:[],snap:false,userPause:false,faceLost:false,facing:1,faceX:1});
+  Object.assign(S,{boss:null,dispSave:null,mod:null,twist:null,bp:null,rev:{},scroll:{},slowT:0,revT:0,cheer:null,cheerCool:0,firstEat:false,rush:false,gt:0,level:-1,score:0,combo:0,bestCombo:0,eaten:0,gold:0,teeth:5,bricks:[],plan:[],disp:[],parts:[],pops:[],ejects:[],snap:false,userPause:false,faceLost:false,facing:1,faceX:1});
   F.box=null;S.appear=null;S.prevLanes=null;S.viewT=9;V.lc=1;V.z=zFor([1]);S.theme=0;S.prevTheme=null;S.wipe=1;
   snapCtx.clearRect(0,0,320,320);
   nextLevel();
   renderTeeth();updateHud();
 }
 function nextLevel(){
+  if(S.boss)bossDown();
   S.level++;if(S.level>1)ev('level_up',{level:S.level,score:S.score,mode:S.mode});S.P=params(S.level);S.quota=S.P.quota;S.lastArrival=S.gt+2.3-S.P.gap+0.9*S.P.tr;S.lastS=S.gt;S.prevLane=1;S.plan=[];
   // dispensers
   // each dispenser covers its own lanes so they never bump into each other
@@ -737,13 +773,23 @@ function nextLevel(){
   S.disp.forEach((d,i)=>{d.own=own[i];d.home=own[i].includes(1)?1:own[i][Math.floor((own[i].length-1)/2)];d.planT=Math.max(d.planT,S.gt);if(!d.own.includes(d.planLane)){d.planLane=d.home;d.planT=S.gt+0.6;}});
   const ti=themeFor(S.level);if(ti!==S.theme){S.prevTheme=S.theme;S.theme=ti;S.wipe=0;}
   {const cast=castFor(S.level,S.disp.length);S.disp.forEach((d,i)=>{d.kind=cast[i];d.danceT=0;});}
+  S.twist=twistOf(S.level);S.mod=modFor(S.level);
+  if(S.mod&&S.mod.id==='sour')S.P.sour=Math.min(.38,S.P.sour+.16);
+  if(S.mod&&S.mod.id==='gold')S.P.gold=.22;
+  if(isBossL(S.level)){ // one super-sized boss dispenser takes over every conveyor
+    const roster=CAST0.concat(Object.keys(UNLOCK).filter(k=>+k<=S.level).map(k=>UNLOCK[k][0])),kind=roster[Math.floor(S.level/4-1)%roster.length];
+    S.dispSave=S.disp;const ln=S.P.lanes.slice().sort((a,b)=>a-b),mid=ln.includes(1)?1:ln[Math.floor(ln.length/2)];
+    S.boss={kind,name:'MEGA '+BNAME[kind].toUpperCase(),hp:0,max:0};
+    S.disp=[{x:mid,planLane:mid,planT:S.gt,tilt:0,enter:1,col:'#E8326B',stock:1e9,boss:true,kind,own:ln,home:mid,danceT:0}];S.bp=null;}
   // a new conveyor: zoom out and conjure it out of thin air
   const old=S.prevLanes||[1],add=S.P.lanes.filter(l=>!old.includes(l));S.prevLanes=S.P.lanes.slice();
   if(S.level>1&&add.length){S.viewFrom={lc:V.lc,z:V.z};S.viewTo={lc:lcFor(S.P.lanes),z:zFor(S.P.lanes)};S.viewT=0;S.appear={};add.forEach(l=>S.appear[l]=0);S.revealDone=false;}
   else{V.lc=lcFor(S.P.lanes);V.z=zFor(S.P.lanes);}
   S.phase='banner';S.bannerT=2.4;
-  $('bnT').textContent=S.level===0?'WARM-UP':'LEVEL '+S.level;$('bnN').textContent=S.level===0?(S.daily?'Daily challenge':S.practice?'Practice':'Sugar Brick Road'):THEMES[S.theme].name;$('bnP').textContent=S.level===0?'Open wide to eat. Misses are free!':LVTXT[Math.min(S.level,LVTXT.length-1)];
-  $('bnI').textContent=(UNLOCK[S.level]?['NEW DISPENSER: '+UNLOCK[S.level][1]+'!']:[]).concat((INTRO[S.level]||[]).map(x=>x[1])).join(' · ');
+  $('bnT').textContent=S.level===0?'WARM-UP':'LEVEL '+S.level;$('bnN').textContent=S.level===0?(S.daily?'Daily challenge':S.practice?'Practice':'Sugar Brick Road'):THEMES[S.theme].name;$('bnP').textContent=S.level===0?'Open wide to eat. Misses are free!':(S.boss?'BOSS! Eat 10 bricks to defeat '+S.boss.name:S.mod?S.mod.txt:S.twist&&S.level%12===1?'LOOP '+(loopOf(S.level)+1)+': '+S.twist.name+'!':LVTXT[Math.min(S.level,LVTXT.length-1)]);
+  if(S.boss)$('bnT').textContent='BOSS LEVEL '+S.level;
+  {const hm=$('hMod');hm.innerHTML='';hm.textContent=S.boss?S.boss.name:S.mod?S.mod.name:'';if(S.boss){const b=document.createElement('i');b.id='hBoss';hm.appendChild(b);}hm.className=S.boss?'on boss':S.mod?'on':'';}
+  $('bnI').textContent=(S.bossWin?[S.bossWin]:[]).concat(UNLOCK[S.level]?['NEW DISPENSER: '+UNLOCK[S.level][1]+'!']:[]).concat((INTRO[S.level]||[]).map(x=>x[1])).join(' · ');S.bossWin=null;
   $('banner').style.display='block';
   if(S.level>=1){SFX.lvl();SFX.crowd();cheer('level',true);confetti();S.hype=1.6;}
   document.body.classList.toggle('lv1',S.level<=1);
@@ -908,11 +954,25 @@ function snapBeat(a,min,up){
 }
 function schedule(){
   const P=S.P;
+  if(S.boss&&!S.boss.dead&&S.quota<2)S.quota=2;
   while(S.quota>0&&S.lastS<S.gt+3){
     // skip lanes whose dispenser will be busy being refilled
     const tN=S.lastArrival+P.gap-0.9*P.tr,ok=P.lanes.filter(l=>S.disp.some(d=>d.own.includes(l)&&!(d.refE>tN-0.3)));
-    let lane=gpick(ok.length?ok:P.lanes);
-    const type=pickType(P,S.level),tr=type==='cake'?P.tr*2.2:P.tr;
+    let lane=gpick(ok.length?ok:P.lanes),storm=false;
+    if(S.boss){ // boss patterns: a sweep across the belts, a hammer down one belt, or a sour storm to dodge
+      const ln=P.lanes.slice().sort((a,b)=>a-b);
+      if(!S.bp||S.bp.n<=0){const k=['sweep','hammer','storm'][Math.floor(GR()*3)];S.bp={k,n:k==='hammer'?3:ln.length+1,i:0,dir:GR()<.5?1:-1,lane:gpick(ln)};}
+      const B=S.bp;B.n--;
+      if(B.k==='sweep'){lane=ln[(B.dir>0?B.i:ln.length-1-B.i)%ln.length];B.i++;}
+      else if(B.k==='hammer')lane=B.lane;
+      else{lane=gpick(ln);storm=true;}
+    }
+    let type=pickType(P,S.level);if(storm&&type==='n'&&GR()<.4)type=S.level>=7&&GR()<.4?'br':'s';
+    if(S.boss&&type==='cake')type='n';
+    const tr=type==='cake'?P.tr*2.2:P.tr,M_=S.mod;
+    let col=type==='n'?brickCol(lane):type==='gb'?pick(['#FF4F6D','#FFD426','#58C2AE','#FF8A1C','#8D4FD6']):null,bad=false,ghost=false;
+    if(type==='n'&&M_&&M_.id==='only'){if(GR()<.38){bad=true;col=M_.dec[Math.floor(GR()*M_.dec.length)];}else col=M_.col;}
+    if(type==='n'&&M_&&M_.id==='ghost'&&GR()<.3)ghost=true;
     let gap=P.gap*grnd(0.9,1.3);if(lane!==S.prevLane)gap=Math.max(gap,P.turn);
     // land the brick on a beat of the music: nearest beat, but never closer than the level's own minimum gap
     const minGap=lane!==S.prevLane?Math.max(P.gap*0.9,P.turn):P.gap*0.9;
@@ -926,7 +986,7 @@ function schedule(){
     const from=Math.abs(best.planLane-lane)===1&&best.own.includes(best.planLane)&&GR()<.55?best.planLane:null;
     best.planLane=from??lane;best.planT=s;
     useStock(best,s);
-    S.plan.push({s,lane,from,d:best,type,tr,col:type==='n'?brickCol(lane):type==='gb'?pick(['#FF4F6D','#FFD426','#58C2AE','#FF8A1C','#8D4FD6']):null});
+    S.plan.push({s,lane,from,d:best,type,tr,col,bad,ghost});
     S.lastArrival=s+0.9*tr;S.lastS=s;S.prevLane=lane;S.quota--;
   }
 }
@@ -935,7 +995,7 @@ function spawn(e){
   const d=e.d;d.x=e.from??e.lane;
   S.ejects=S.ejects.filter(j=>j.e!==e);
   if(ITEMS[e.type]&&ITEMS[e.type].hp>1){SFX.tick();setTimeout(()=>SFX.tick(),120);}
-  S.bricks.push({lane:e.lane,t0:S.gt,tr:e.tr||S.P.tr,p:0,type:e.type,col:e.col,st:'ride',wob:rnd(0,6),hp:(ITEMS[e.type]&&ITEMS[e.type].hp)||1});
+  S.bricks.push({lane:e.lane,t0:S.gt,tr:e.tr||S.P.tr,p:0,type:e.type,col:e.col,st:'ride',wob:rnd(0,6),hp:(ITEMS[e.type]&&ITEMS[e.type].hp)||1,bad:e.bad,ghost:e.ghost});
 }
 
 /* ---------- input ---------- */
@@ -971,7 +1031,8 @@ function update(dt){
   // dispensers glide to their next drop
   // bricks
   for(const b of S.bricks){
-    if(b.st==='ride'){b.p+=dt/b.tr*laneDir(b.lane);if(b.p>1.05)drop(b);else if(b.p<0){b.st='gone';burst(xAt(b.lane,0),yAt(0),'#FFFFFF',8);}}
+    if(b.st==='ride'){b.p+=dt/b.tr*laneDir(b.lane)*(S.mod&&S.mod.id==='boost'&&b.p>.45?1.75:1);
+      if(b.ghost&&b.p>.62){b.st='gone';burst(xAt(b.lane,b.p),yAt(b.p),'#FFFFFF',14);continue;}if(b.p>1.05)drop(b);else if(b.p<0){b.st='gone';burst(xAt(b.lane,0),yAt(0),'#FFFFFF',8);}}
   }
   // eating
   if(S.chompBuf>0){
@@ -986,10 +1047,11 @@ function mouthPos(){return{x:clamp(G.W/2+(S.faceX-V.lc)*G.W*0.32*V.z,G.R+10,G.W-
 function eat(b){
   b.st='eat';b.et=0;b.ex=xAt(b.lane,b.p);b.ey=yAt(b.p);
   const m=mouthPos();
-  if(isBad(b.type)){
-    S.combo=0;loseTooth();SFX.sour();addPop(m.x,m.y-G.R-10,b.type==='br'?'YUCK! Broccoli!':'SOUR!','#6b8f1c');burst(m.x,m.y,'#9DBA3C',14);
+  if(isBad(b.type)||b.bad){
+    S.combo=0;loseTooth();SFX.sour();addPop(m.x,m.y-G.R-10,b.bad?'ROTTEN!':b.type==='br'?'YUCK! Broccoli!':'SOUR!','#6b8f1c');burst(m.x,m.y,'#9DBA3C',14);
   }else{
     S.combo++;S.bestCombo=Math.max(S.bestCombo,S.combo);S.eaten++;
+    if(S.boss){S.boss.hp++;{const hb=$('hBoss');if(hb)hb.style.width=Math.max(0,100-S.boss.hp*10)+'%';}const d=S.disp[0];if(d){d.hit=.35;}if(S.boss.hp>=10&&!S.boss.dead){S.boss.dead=true;S.quota=0;S.plan.forEach(e=>e.done=true);S.ejects=[];S.plan=[];}}
     const mult=Math.min(5,1+Math.floor(S.combo/5));
     const perfect=b.p>=0.9;
     let pts=itemPts(b.type)+(perfect?5:0);pts*=mult;S.score+=pts;
@@ -1007,7 +1069,7 @@ function eat(b){
 }
 function drop(b){
   b.st='fall';b.fx=xAt(b.lane,1);b.fy=yAt(1);b.vx=(b.lane-1)*60+rnd(-30,30);b.vy=-60;b.rot=0;b.vr=rnd(-6,6);
-  if(isBad(b.type)||b.type==='ch'){S.score+=5;addPop(b.fx,b.fy-20,'Dodged +5','#6b8f1c');updateHud();}
+  if(isBad(b.type)||b.bad||b.type==='ch'){S.score+=5;addPop(b.fx,b.fy-20,'Dodged +5','#6b8f1c');updateHud();}
   else if(ITEMS[b.type]&&ITEMS[b.type].power){addPop(b.fx,b.fy-20,'Missed','#8a7a70');}
   else{S.combo=0;SFX.miss();loseTooth();addPop(b.fx,b.fy-20,'Missed!','#B81E4E');if(S.teeth===1)cheer('last',true);else if(S.teeth>1)cheer('miss');updateHud();}
 }
@@ -1046,7 +1108,7 @@ function fx(dt){
   }
   S.bricks=S.bricks.filter(b=>b.st!=='gone');
   for(const d of S.disp){const nx=S.plan.filter(e=>e.d===d).sort((a,b)=>a.s-b.s)[0];const tl=nx?(nx.from??nx.lane):(d.own.includes(Math.round(d.x))&&Math.abs(d.x-Math.round(d.x))<.01?d.x:d.home);const dx=tl-d.x;d.x+=Math.sign(dx)*Math.min(Math.abs(dx),2.5*dt);
-    d.tilt=Math.max(0,d.tilt-dt*4);if(d.danceT!=null)d.danceT+=dt;if(d.ejT!=null)d.ejT+=dt;d.enter=Math.max(0,d.enter-dt*2.5);}
+    d.tilt=Math.max(0,d.tilt-dt*4);if(d.hit>0)d.hit=Math.max(0,d.hit-dt);if(d.danceT!=null)d.danceT+=dt;if(d.ejT!=null)d.ejT+=dt;d.enter=Math.max(0,d.enter-dt*2.5);}
   S.wipe=Math.min(1,S.wipe+dt/0.9);
   if(S.P){const k=S.slowT>0?.55:1;for(const l of S.P.lanes)S.scroll[l]=(S.scroll[l]||0)+dt*k/S.P.tr*laneDir(l);}
   if(S.cheer)S.cheer.t+=dt;S.hype=Math.max(0,(S.hype||0)-dt*.5);S.cheerCool=Math.max(0,S.cheerCool-dt);
@@ -1163,6 +1225,8 @@ function drawStage(ti){
   const th=THEMES[ti],act=S.P.lanes;
   ctx.drawImage(bgFor(ti),parallax(.015)-G.W*.02,-G.H*.004,G.W*1.04,G.H*1.008);
   drawDepthBack(ti);
+  if(S.twist&&S.twist.night){ctx.fillStyle='rgba(18,14,60,.58)';ctx.fillRect(0,0,G.W,G.yT+6);
+    for(let i=0;i<40;i++){const x=(i*97.3%1)*G.W,y=(i*53.7%1)*G.yT*.7,t=.5+.5*Math.sin(S.wt*3+i);ctx.fillStyle=`rgba(255,255,230,${.35+.5*t})`;ctx.fillRect(x,y,2,2);}}
   const rx0=xAt(Math.min(...act,S.disp.length>1?0:1),0)-G.W*.09,rx1=xAt(Math.max(...act,S.disp.length>1?2:1),0)+G.W*.09;
   ctx.fillStyle=th.roller;rr(ctx,rx0,G.yT-3,rx1-rx0,8,4);ctx.fill();
   for(const l of act)drawBelt(l,true,th);
@@ -1191,9 +1255,10 @@ function draw(){
   // bricks far → near
   const ride=S.bricks.filter(b=>b.st==='ride').sort((a,b)=>a.p-b.p);
   for(const b of ride){const p=Math.min(b.p,1.05),q=Math.max(0,Math.min(p,1)),bx=xAt(b.lane,q),by=yAt(q)-hwAt(Math.max(0,p))*.3,bw=hwAt(Math.max(0,p))*1.5;
-    drawThing(b,bx,by,bw,Math.sin(S.wt*3+b.wob)*.03,1,b.p*Math.PI*5);
+    drawThing(b,bx,by,bw,Math.sin(S.wt*3+b.wob)*.03,b.ghost?.35+.25*Math.sin(S.wt*14+b.wob):1,b.p*Math.PI*5);
     if(ITEMS[b.type]&&ITEMS[b.type].hp>1)biteTag(b,bx,by-bw*(b.type==='cake'?1.15:.75));}
   drawAir(S.theme);
+  if(S.twist&&S.twist.night){const g=ctx.createRadialGradient(G.W/2,G.yB,G.W*.2,G.W/2,G.yB,G.H*.9);g.addColorStop(0,'rgba(18,14,60,0)');g.addColorStop(1,'rgba(18,14,60,.45)');ctx.fillStyle=g;ctx.fillRect(0,0,G.W,G.H);}
   if(!D3)for(const d of S.disp)drawDispenser(d);
   drawMouth();
   if(S.slowT>0){ctx.fillStyle=`rgba(74,168,255,${.12*Math.min(1,S.slowT)})`;ctx.fillRect(0,0,G.W,G.H);badge('SLOW-MO '+Math.ceil(S.slowT),'#2A6FD6',0);}
@@ -1222,7 +1287,7 @@ function draw(){
 const TOOTH='<svg viewBox="0 0 20 22"><path d="M4 2c2-1 4 0 6 1 2-1 4-2 6-1 3 2 3 6 2 9-1 2-1 4-2 7-1 3-3 3-3 0l-1-4c0-2-2-2-2 0l-1 4c0 3-2 3-3 0-1-3-1-5-2-7C2 8 1 4 4 2z" fill="#fff" stroke="#3B2320" stroke-width="1.6"/></svg>';
 function renderTeeth(){const t=$('teeth');t.innerHTML='';for(let i=0;i<5;i++){t.insertAdjacentHTML('beforeend',TOOTH);if(i>=S.teeth)t.lastChild.classList.add('gone');}}
 function updateHud(){$('hScore').textContent=S.score.toLocaleString();
-  $('hLvl').textContent=(S.level<=0?'Warm-up':'Level '+S.level)+(S.practice?' · Practice':S.daily?' · Daily':'');
+  $('hLvl').textContent=(S.level<=0?'Warm-up':'Level '+S.level)+(loopOf(S.level)?' · Loop '+(loopOf(S.level)+1):'')+(S.practice?' · Practice':S.daily?' · Daily':'');
   const m=Math.min(5,1+Math.floor(S.combo/5));
   $('hMult').textContent=m>=5?`SUGAR RUSH x5 · ${S.combo}`:S.combo>=2?`${S.combo} in a row · x${m}`:'';
   $('cMeter').firstChild.style.width=(m>=5?100:(S.combo%5)/5*100)+'%';
@@ -1485,7 +1550,13 @@ const D3=(()=>{
     scene.add(root);return{root,body,pivot,slot,roll};
   }
   const KINDS=['santa','snowman','horse','robo','penguin','pumpkin','bunny','dino'],models={},tabs=[];
-  const modelOf=d=>{const k=d.kind||'santa';return models[k]||(models[k]=make(k));};
+  const mkey=d=>(d.boss?'B:':'')+(d.kind||'santa');
+  const modelOf=d=>{const k=mkey(d);if(models[k])return models[k];const o=make(d.kind||'santa');
+    if(d.boss){const g=M(0xFFD426,.25),cr=new THREE.Group(),band=new THREE.Mesh(new THREE.CylinderGeometry(.85,.95,.45,24,1,true),g);band.material.side=THREE.DoubleSide;cr.add(band);
+      for(let i=0;i<6;i++){const a=i/6*Math.PI*2,c=new THREE.Mesh(new THREE.ConeGeometry(.2,.55,8),g);c.position.set(Math.cos(a)*.88,.45,Math.sin(a)*.88);cr.add(c);
+        const j=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),M([0xE8326B,0x4AA8FF,0x6CC23C][i%3],.2));j.position.set(Math.cos(a)*.92,0,Math.sin(a)*.92);cr.add(j);}
+      cr.position.set(0,3.05,.3);cr.rotation.z=-.12;o.pivot.children[0].add(cr);}
+    return models[k]=o;};
   const TG=(()=>{const w=1,h=.56,r=.2,s=new THREE.Shape();s.moveTo(-w/2+r,-h/2);s.lineTo(w/2-r,-h/2);s.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);s.lineTo(w/2,h/2-r);s.quadraticCurveTo(w/2,h/2,w/2-r,h/2);s.lineTo(-w/2+r,h/2);s.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);s.lineTo(-w/2,-h/2+r);s.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);
     const g=new THREE.ExtrudeGeometry(s,{depth:.3,bevelEnabled:true,bevelThickness:.06,bevelSize:.05,bevelSegments:2,curveSegments:6});g.center();return g;})();
   function tab(i){if(!tabs[i]){tabs[i]=new THREE.Mesh(TG,M(0xffffff,.35));scene.add(tabs[i]);}return tabs[i];}
@@ -1496,7 +1567,9 @@ const D3=(()=>{
     const sc=G.DH*1.0/12*Math.min(1,Math.sqrt(V.z));
     S.disp.forEach((d,i)=>{
       const o=modelOf(d);o.root.visible=true;
-      o.root.position.set(xAt(d.x,0),-(G.yT+4-d.enter*G.H*.3),0);o.root.scale.setScalar(sc);
+      if(d.boss){const fy=G.yT+(G.yB-G.yT)*.2,bs=clamp((fy-G.st-50)/(.9*G.DH),1.8,2.6)*G.DH/12;
+        o.root.position.set(xAt(d.x,.2),-(fy-d.enter*G.H*.5),0);o.root.scale.setScalar(bs);}
+      else{o.root.position.set(xAt(d.x,0),-(G.yT+4-d.enter*G.H*.3),0);o.root.scale.setScalar(sc);}
       // spin 360 then flip the head back as the brick comes out
       const k=d.ejT==null?9:d.ejT/(d.ejD||EJ),ease=t=>t<.5?2*t*t:1-2*(1-t)*(1-t);
       const REST=-0.3,aim=(d.aim||0)*0.62;let yaw=REST;
@@ -1511,6 +1584,7 @@ const D3=(()=>{
       else if(jt>=0&&jt<.45){const ph=jt/.45,a=1-ph,w=Math.sin(ph*Math.PI*4);
         o.root.position.x+=w*G.W*.028*a;o.root.position.y+=Math.abs(w)*G.DH*.12*a;o.root.rotation.z=-w*.32*a;}
       else o.root.rotation.z=0;
+      if(d.boss){o.root.position.y+=G.DH*.06*Math.sin(S.wt*2.2);if(d.hit>0){o.root.rotation.z+=Math.sin(d.hit*60)*.12*d.hit/.35;o.root.position.x+=Math.sin(d.hit*80)*6;}}
       // refill: head flips back, a new roll drops into the stem, then a happy shake
       const rk=d.refS!=null&&S.gt>=d.refS&&S.gt<d.refE?(S.gt-d.refS)/(d.refE-d.refS):-1;
       if(rk>=0){o.pivot.rotation.x=-1.25*Math.min(1,rk/.12,(1-rk)/.12);
@@ -1530,7 +1604,7 @@ const D3=(()=>{
       {const q=lerp(sc*1.4,w,u),lg=!ITEMS[j.e.type];m.scale.set(q*(lg?1.4:1),q*(lg?.5:1),q);}m.rotation.set((1-u)*1.2,(1-u)*-0.42,0);
     }
     for(let i=n;i<tabs.length;i++)tabs[i].visible=false;
-    const used=new Set(S.disp.map(d=>d.kind||'santa'));for(const k in models)if(!used.has(k))models[k].root.visible=false;
+    const used=new Set(S.disp.map(mkey));for(const k in models)if(!used.has(k))models[k].root.visible=false;
     R.render(scene,cam);
   }
   return{resize:resize3,render,KINDS,STEMS:KINDS.map(k=>'#'+HEADS[k].stem.toString(16).padStart(6,'0'))};
