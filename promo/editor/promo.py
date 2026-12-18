@@ -62,6 +62,8 @@ add(1, **C('runD', 300, 1.5, 1.1, 1.25), wl='phone')
 # 56-68 end card
 add(12, kind='end')
 
+SHIFT = 2  # poster frame first
+SEGS.insert(0, dict(len=SHIFT, kind='poster'))
 t = 0
 for s in SEGS: s['b0'] = t; t += s['len']
 TOTAL_B = t
@@ -92,6 +94,10 @@ SUB = [  # small pills under the big text
     (41, 44, 'same bricks for everyone', '#FF8A1C', .32 if P else .62),
 ]
 BURSTS = [4, 4.05, 16, 20, 24, 32, 48, 56, 60, 64]
+TX = [(a + SHIFT, b + SHIFT) + tuple(r) for (a, b, *r) in TX]
+TX = [tuple(x) for x in TX]
+SUB = [(a + SHIFT, b + SHIFT) + tuple(r) for (a, b, *r) in SUB]
+BURSTS = [x + SHIFT for x in BURSTS]
 
 def seg_at(b):
     for s in SEGS:
@@ -124,10 +130,27 @@ def share_ring(g, s, tl, t):
 def bg_splash():
     return asset('assets/splash_p.png' if P else 'assets/splash_w.png').convert('RGB').resize((W, H))
 
+def logo_anim(tl):
+    return asset(f'frames/logoanim/{int(tl * FPS) % 144:04d}.png')
+
+def poster_scene(tl, W=W, H=H, P=P, gameplay=None):
+    img = zoom_crop(asset('assets/splash_p.png' if P else 'assets/splash_w.png').convert('RGB').resize((W, H)), 1.06)
+    rgba = img.convert('RGBA')
+    lg = logo_anim(tl)
+    if P:
+        paste_c(rgba, lg, W / 2, H * .3, W * .98 / lg.width * (1 + .02 * PUNCH[0]), 0)
+        lay = text_layer('EAT CANDY\nWITH YOUR FACE!', 150, ['#FFFFFF', '#FFD426'])
+        paste_c(rgba, lay, W / 2, H * .6, min(1, W * .95 / lay.width) * (1 + .03 * PUNCH[0]), -3)
+    else:
+        paste_c(rgba, lg, W * .27, H * .5, H * .8 / lg.height * (1 + .02 * PUNCH[0]), 0)
+        lay = text_layer('EAT CANDY\nWITH YOUR\nFACE!', 150, ['#FFFFFF', '#FFD426', '#FF6FB0'])
+        paste_c(rgba, lay, W * .74, H * .52, min(1, W * .44 / lay.width) * (1 + .03 * PUNCH[0]), -3)
+    return rgba
+
 def logo_scene(tl, end=False):
     bgz = 1.08 + 0.04 * math.sin(tl * 2)
     img = zoom_crop(bg_splash(), bgz)
-    lg = asset('assets/logo.png')
+    lg = logo_anim(tl)
     base = (W * .92 / lg.width) if P else (H * .78 / lg.height)
     if end: base *= .86 if P else .8
     sc = base * ease_out_back(tl / .45, 2.6) * (1 + .035 * punch(tl))
@@ -221,7 +244,7 @@ def render(i):
     kind = s['kind']
     if kind == 'clip':
         g = None if (not P and s.get('wl') == 'triple') else game_img(s, tl)
-        if s.get('share') and b >= 46: g = share_ring(g, s, tl, t)
+        if s.get('share') and b >= 46 + SHIFT: g = share_ring(g, s, tl, t)
         if P:
             img = g
         else:
@@ -230,6 +253,7 @@ def render(i):
                 img = phone_layout(g, b, tl, s, 'right' if int(s['b0']) % 8 >= 4 else 'left')
         if s.get('rush'):
             hue = Image.new('RGB', img.size, hexc(PAL[int(b * 2) % len(PAL)])); img = Image.blend(img, hue, .18)
+    elif kind == 'poster': img = poster_scene(tl).convert('RGB')
     elif kind == 'logo': img = logo_scene(tl)
     elif kind == 'card': img = card_scene(tl)
     else: img = end_scene(tl)
@@ -243,7 +267,7 @@ def render(i):
         img = whip(img, (1 - cut_t / .12) * 60, axis=1 if seg_i % 2 else 0)
     if cut_t < .1 and seg_i % 3 == 1:
         img = rgb_split(img, (1 - cut_t / .1) * 22)
-    img = flash(img, .55 * (1 - cut_t / .12) if seg_i > 0 and s['b0'] in (4, 8, 12, 16, 20, 24, 32, 40, 44, 48, 52, 56) else 0)
+    img = flash(img, .55 * (1 - cut_t / .12) if seg_i > 0 and s['b0'] - SHIFT in (0, 4, 8, 12, 16, 20, 24, 32, 40, 44, 48, 52, 56) else 0)
     # share button highlight
     rgba = img.convert('RGBA')
     # text
