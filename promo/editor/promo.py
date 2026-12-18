@@ -70,7 +70,7 @@ DUR = bt(TOTAL_B) + 0.6
 # ---------- text track: (beat_in, beat_out, text, colour(s), size, y, rot) ----------
 P = FMT == 'portrait'
 TX = [
-    (0, 4, 'EAT CANDY\nWITH YOUR FACE!', ['#FFFFFF', '#FFD426'], 150 if P else 150, .17 if P else .5, -4),
+    (0, 4, 'YOUR FACE IS\nTHE CONTROLLER!', ['#FFFFFF', '#FFD426'], 150, .17 if P else .42, -4),
     (8, 12, 'TURN YOUR\nHEAD', ['#FFFFFF', '#58C2AE'], 160, .15 if P else .4, -3),
     (12, 16, 'OPEN\nWIDE!', ['#FFFFFF', '#FF6FB0'], 190, .15 if P else .4, 4),
     (16, 20, 'COMBOS!', '#FFD426', 190, .14 if P else .4, -5),
@@ -83,7 +83,8 @@ TX = [
     (52, 56, 'DARE YOUR\nFRIENDS\nTO BEAT IT', ['#FFFFFF', '#FFD426', '#FF6FB0'], 150, .5, -4),
 ]
 SUB = [  # small pills under the big text
-    (6, 8, 'FREE IN YOUR BROWSER', '#8D4FD6', .86 if P else .9),
+    (1, 4, 'just use your camera', '#8D4FD6', .33 if P else .66),
+    (6, 8, 'FREE · NO DOWNLOAD', '#8D4FD6', .86 if P else .9),
     (9, 12, 'to pick a conveyor', '#58C2AE', .32 if P else .62),
     (13, 16, 'to chomp the bricks', '#E8326B', .33 if P else .62),
     (17, 20, 'chain chomps for big points', '#FF8A1C', .26 if P else .58),
@@ -291,8 +292,8 @@ if __name__ == '__main__':
     cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-',
            '-ss', f'{A0:.3f}', '-i', music,
            '-filter_complex', f'[1:a]atrim=0:{DUR:.3f},asetpts=N/SR/TB,loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=in:d=0.05,afade=t=out:st={DUR - 1.2:.3f}:d=1.2[a]',
-           '-map', '0:v', '-map', '[a]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-profile:v', 'high',
-           '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', '-shortest', out]
+           '-map', '0:v', '-map', '[a]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '25', '-maxrate', '2.2M', '-bufsize', '4.4M', '-pix_fmt', 'yuv420p', '-profile:v', 'high',
+           '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-movflags', '+faststart', '-shortest', out]
     pr = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     for i in range(N):
         pr.stdin.write(render(i).tobytes())
