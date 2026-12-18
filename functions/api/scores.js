@@ -14,6 +14,11 @@ export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get('limit') || '10', 10) || 10));
   const day = okDay(url.searchParams.get('day'));
+  if (url.searchParams.get('total')) {
+    // running total kept in the stats table (persists for every game, practice included)
+    const t = await env.DB.prepare("SELECT v FROM stats WHERE k = 'bricks'").first();
+    return json({ bricks: t ? t.v : 0 });
+  }
   if (url.searchParams.get('day') && !day) return json({ scores: [] });
   const { results } = day
     ? await env.DB.prepare('SELECT id, name, score, level, device FROM scores WHERE day = ? ORDER BY score DESC, id ASC LIMIT ?').bind(day, limit).all()
@@ -24,6 +29,14 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestPost({ request, env }) {
   let b;
   try { b = await request.json(); } catch (e) { return json({ error: 'bad json' }, 400); }
+
+  // games that post no score (practice) still add their bricks to the worldwide counter
+  if (b.bricks != null && b.score == null) {
+    const n = b.bricks | 0;
+    if (n < 1 || n > 3000) return json({ error: 'bad bricks' }, 400);
+    await addBricks(env, n);
+    return json({ ok: true });
+  }
 
   // rename an entry you just posted
   if (b.id && b.token) {
@@ -44,6 +57,7 @@ export async function onRequestPost({ request, env }) {
     'INSERT INTO scores (name, score, level, eaten, device, token, day) VALUES (?, ?, ?, ?, ?, ?, ?)'
   ).bind(cleanName(b.name), score, level, eaten, device, token, day).run();
   const id = r.meta.last_row_id;
+  if (eaten > 0) await addBricks(env, Math.min(eaten, 3000));
   const rank = await env.DB.prepare('SELECT COUNT(*) AS n FROM scores WHERE score > ?').bind(score).first();
   const out = { id, token, rank: (rank ? rank.n : 0) + 1 };
   if (day) {
@@ -51,4 +65,8 @@ export async function onRequestPost({ request, env }) {
     out.dayRank = (dr ? dr.n : 0) + 1;
   }
   return json(out);
+}
+
+async function addBricks(env, n) {
+  await env.DB.prepare("INSERT INTO stats (k, v) VALUES ('bricks', ?) ON CONFLICT(k) DO UPDATE SET v = v + excluded.v").bind(n).run();
 }

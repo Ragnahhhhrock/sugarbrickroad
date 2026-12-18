@@ -32,6 +32,15 @@ button{font:inherit;color:inherit}
 .ov.mid{align-items:center;background:rgba(207,238,255,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 .card{width:min(100%,420px);max-height:100%;overflow:auto;background:var(--card);border-radius:22px;padding:16px 16px 14px;box-shadow:0 10px 30px rgba(59,35,32,.25)}
 .card h2{margin:0;font-size:30px;line-height:1;font-weight:700;color:var(--straw);text-shadow:3px 3px 0 var(--lemon);text-align:center;letter-spacing:.01em}
+#eatCount{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 8px;margin:-4px 0 4px;padding:5px 10px;border-radius:14px;background:rgba(var(--tint),.08);text-align:center}
+#ecN{font-family:var(--head);font-size:26px;line-height:1;font-weight:700;color:var(--straw);text-shadow:2px 2px 0 var(--lemon);font-variant-numeric:tabular-nums;display:inline-block}
+#ecN.pop{animation:ecPop .5s ease-out}
+@keyframes ecPop{0%{transform:scale(1)}40%{transform:scale(1.18) rotate(-2deg)}100%{transform:scale(1)}}
+#eatCount small{flex-basis:100%;font-size:12px;font-weight:700;opacity:.7;letter-spacing:.02em}
+.ecB{position:relative;width:34px;height:30px}
+.ecB i{position:absolute;left:3px;width:28px;height:8px;border-radius:3px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15);animation:ecDrop 1.1s cubic-bezier(.3,1.5,.5,1) both}
+.ecB i:nth-child(1){bottom:0;background:#FF3B4E;animation-delay:.1s}.ecB i:nth-child(2){bottom:10px;background:#FFD21F;animation-delay:.35s}.ecB i:nth-child(3){bottom:20px;background:#2E8BFF;animation-delay:.6s}
+@keyframes ecDrop{0%{transform:translateY(-40px);opacity:0}60%{opacity:1}100%{transform:none;opacity:1}}
 .sub{margin:6px 0 10px;text-align:center;font-size:14px;opacity:.85}
 .big{display:block;width:100%;border:0;border-radius:16px;background:var(--straw);color:#fff;font-size:22px;font-weight:700;letter-spacing:.04em;min-height:56px;cursor:pointer;box-shadow:0 5px 0 var(--straw-d);margin-top:10px}
 .big:active{transform:translateY(4px);box-shadow:0 1px 0 var(--straw-d)}
@@ -172,6 +181,7 @@ body.game.touch.lv1 #tapHint{display:block}
 <canvas id="c"></canvas>
 
 <div id="home" class="ov on"><h1 class="logo"><img src="/logo.svg" alt="Sugar Brick Road" width="924" height="790"></h1><div class="card">
+  <div id="eatCount" aria-live="polite"><span class="ecB" aria-hidden="true"><i></i><i></i><i></i></span><b id="ecN">0</b><small>sugar bricks eaten by players worldwide</small></div>
   <p class="sub" style="margin-top:0">Eat the sugar bricks with your face!</p>
   <div class="tut" aria-label="How to play">
     <svg viewBox="0 0 320 128" aria-hidden="true">
@@ -758,7 +768,7 @@ function castFor(L,nd){
 }
 
 function newGame(){
-  Object.assign(S,{boss:null,dispSave:null,mod:null,twist:null,bp:null,rev:{},scroll:{},slowT:0,revT:0,cheer:null,cheerCool:0,firstEat:false,rush:false,gt:0,level:-1,score:0,combo:0,bestCombo:0,eaten:0,gold:0,teeth:5,bricks:[],plan:[],disp:[],parts:[],pops:[],ejects:[],snap:false,userPause:false,faceLost:false,facing:1,faceX:1});
+  Object.assign(S,{sentB:false,boss:null,dispSave:null,mod:null,twist:null,bp:null,rev:{},scroll:{},slowT:0,revT:0,cheer:null,cheerCool:0,firstEat:false,rush:false,gt:0,level:-1,score:0,combo:0,bestCombo:0,eaten:0,gold:0,teeth:5,bricks:[],plan:[],disp:[],parts:[],pops:[],ejects:[],snap:false,userPause:false,faceLost:false,facing:1,faceX:1});
   F.box=null;S.appear=null;S.prevLanes=null;S.viewT=9;V.lc=1;V.z=zFor([1]);S.theme=0;S.prevTheme=null;S.wipe=1;
   snapCtx.clearRect(0,0,320,320);
   nextLevel();
@@ -1362,7 +1372,7 @@ function goHome(){
   lockZoom(false);
   setRush(false);dailyBest();
   S.phase='home';document.body.className='home';['setup','pause','over'].forEach(i=>show(i,false));show('home',true);
-  $('banner').style.display='none';$('lost').style.display='none';stopCamera();renderHs($('hsList'));
+  $('banner').style.display='none';$('lost').style.display='none';stopCamera();renderHs($('hsList'));sendPracticeBricks();setTimeout(loadEatCount,1200);
 }
 // no pinch or double-tap zoom while playing (iOS ignores user-scalable=no, so block the gestures too)
 function lockZoom(){}
@@ -1397,7 +1407,10 @@ function showOver(){
   $('oSaveRow').style.display=S.practice||S.score<=0?'none':'flex';$('oSave').textContent='SAVE SCORE';$('oSave').classList.remove('done');
   setShareLinks();saveScore();show('over',true);
 }
+function sendPracticeBricks(){if(!S.practice||S.eaten<=0||S.sentB)return;S.sentB=true;
+  fetch('/api/scores',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({bricks:S.eaten})}).catch(()=>{});}
 function saveScore(){
+  sendPracticeBricks();
   if(S.score<=0||S.practice)return;
   const a=hsLoad();const e={name:($('oName').value||'Player').slice(0,14),score:S.score,level:S.level,t:Date.now()};S.hsEntry=e;
   a.push(e);a.sort((x,y)=>y.score-x.score);store.set(HSK,a.slice(0,20));
@@ -1687,6 +1700,13 @@ document.querySelectorAll('a.coffee').forEach(a=>a.addEventListener('click',()=>
 document.addEventListener('visibilitychange',()=>{if(document.hidden)togglePause(true);});
 addEventListener('resize',resize);
 if(/[?&]thanks=coffee/.test(location.search)){setTimeout(()=>toast('Thanks for the coffee!'),600);ev('coffee_thanks');try{history.replaceState(null,'',location.pathname);}catch(e){}}
+// worldwide bricks-eaten counter: counts up on load and whenever we come back home
+const EC={v:0,raf:0};
+function eatCountTo(n){cancelAnimationFrame(EC.raf);const a=EC.v,t0=performance.now(),D=a?900:1800,el=$('ecN');
+  const step=t=>{const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);EC.v=Math.round(a+(n-a)*e);el.textContent=EC.v.toLocaleString();if(k<1)EC.raf=requestAnimationFrame(step);else{el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');}};
+  EC.raf=requestAnimationFrame(step);}
+function loadEatCount(){fetch('/api/scores?total=1',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.bricks!=null)eatCountTo(j.bricks);}).catch(()=>{});}
+loadEatCount();
 D3&&D3.resize();resize();renderHs($('hsList'));renderTeeth();requestAnimationFrame(frame);
 window.__sbr={laneFromYaw,THEMES,S,F,CAL,startGame,openSetup,chomp,MUS};
 </script>
