@@ -1670,13 +1670,17 @@ $('pQuit').onclick=()=>{ev('quit',{level:S.level,score:S.score});goHome();};
 $('pCal').onclick=()=>{show('pause',false);S.userPause=false;openSetup(true);};
 $('oAgain').onclick=()=>{ev('play_again',{mode:S.mode});show('over',false);if(S.mode==='face'){if(F.stream&&F.stream.active){startGame('face');}else openSetup(false);}else startGame('touch');};
 $('oMenu').onclick=goHome;
-$('oShare').onclick=share;
+$('oShare').onclick=()=>{stopCamera();share();};
 [['sFb','facebook'],['sWa','whatsapp']].forEach(([id,m])=>$(id).addEventListener('click',()=>ev('share',{method:m,score:S.score})));
 // Instagram has no web share link: hand the Toothless! picture to the phone's share sheet (Instagram, Stories),
 // otherwise save the picture and copy the caption so it can be posted from the Instagram app
-$('sIg').onclick=async()=>{ev('share',{method:'instagram',score:S.score});const file=await shareCard(true),cap=shareText()+' '+SHARE_URL;
+$('sIg').onclick=async()=>{ev('share',{method:'instagram',score:S.score});
+  // Instagram's story editor needs the camera: let go of ours first or the editor freezes on the first try
+  stopCamera();
+  const file=await shareCard(true),cap=shareText()+' '+SHARE_URL;
   try{await navigator.clipboard.writeText(cap);}catch(e){}
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:cap});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  // image only: Instagram stories ignore text and can choke on mixed shares (caption is on the clipboard)
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return;}}catch(e){if(e&&e.name==='AbortError')return;}
   saveCard(file);toast('Story picture saved. Add it to your Instagram story!');};
 $('sImg').onclick=async()=>{ev('share',{method:'save_image',score:S.score});saveCard(await shareCard());};
 document.querySelectorAll('a.coffee').forEach(a=>a.addEventListener('click',()=>ev('coffee_click')));
