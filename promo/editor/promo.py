@@ -75,7 +75,7 @@ TX = [
     (12, 16, 'OPEN\nWIDE!', ['#FFFFFF', '#FF6FB0'], 190, .15 if P else .4, 4),
     (16, 20, 'COMBOS!', '#FFD426', 190, .14 if P else .4, -5),
     (20, 24, 'SUGAR\nRUSH!', ['#FF6FB0', '#FFD426'], 200, .16 if P else .42, 5),
-    (24, 32, 'MEGA\nBOSSES!', ['#FFFFFF', '#E8326B'], 190, .6 if P else .42, -4),
+    (24, 32, 'MEGA\nBOSSES!', ['#FFFFFF', '#E8326B'], 190, .48 if P else .42, -4),
     (32, 40, '12 CANDY\nWORLDS', ['#FFFFFF', '#FFD426'], 170, .5 if P else .5, -3),
     (40, 44, 'DAILY\nCHALLENGE', ['#FFFFFF', '#FF8A1C'], 160, .15 if P else .4, 3),
     (44, 46, 'LOST ALL\nYOUR TEETH?', ['#FFFFFF', '#FFFFFF'], 140, .12 if P else .4, -3),
@@ -88,7 +88,7 @@ SUB = [  # small pills under the big text
     (9, 12, 'to pick a conveyor', '#58C2AE', .32 if P else .62),
     (13, 16, 'to chomp the bricks', '#E8326B', .33 if P else .62),
     (17, 20, 'chain chomps for big points', '#FF8A1C', .26 if P else .58),
-    (26, 32, 'every 4 levels', '#E8326B', .76 if P else .64),
+    (26, 32, 'every 4 levels', '#E8326B', .6 if P else .64),
     (41, 44, 'same bricks for everyone', '#FF8A1C', .32 if P else .62),
 ]
 BURSTS = [4, 4.05, 16, 20, 24, 32, 48, 56, 60, 64]
@@ -143,12 +143,12 @@ def card_scene(tl):
     rgba = img.convert('RGBA')
     sparkles(rgba, tl, W / 2, H / 2, W, H, 24, 9, 1.4)
     card = asset('frames/sharecard_story.png' if P else 'frames/sharecard.png')
-    target = (H * .66 / card.height) if P else (H * .78 / card.height)
+    target = (H * .5 / card.height) if P else (H * .74 / card.height)
     k = ease_out_back(tl / .5, 1.8)
     sc = target * (.2 + .8 * k)
     rot = lerp(-25, -4, ease_out(tl / .5)) + math.sin(tl * 4) * 1.2
     cx = W / 2 if P else W * .34
-    cy = lerp(H * 1.3, H * (.43 if P else .5), ease_out(tl / .45))
+    cy = lerp(H * 1.3, H * (.38 if P else .53), ease_out(tl / .45))
     sh = Image.new('RGBA', (int(card.width * sc), int(card.height * sc)), (59, 35, 32, 110))
     paste_c(rgba, rounded(sh.convert('RGB'), 40).convert('RGBA') if False else sh, cx + 18, cy + 26, 1, rot)
     paste_c(rgba, rounded(card.convert('RGB').resize((int(card.width * sc), int(card.height * sc))), int(40 * sc / target * .5), 10), cx, cy, 1, rot)
@@ -157,18 +157,18 @@ def card_scene(tl):
         ti = tl - bt(1 + i * .9)
         if ti < 0: continue
         pl = pill(l, 64 if P else 62, c)
-        if P: x, y = W / 2 + (i - 1) * 0, H * (.8 + i * .062)
-        else: x, y = W * .74, H * (.38 + i * .17)
+        if P: x, y = W / 2, H * (.78 + i * .062)
+        else: x, y = W * .76, H * (.5 + i * .15)
         paste_c(rgba, pl, x, y, ease_out_back(ti / .3, 3), (i - 1) * 3)
     if not P:
-        paste_c(rgba, text_layer('SHARE YOUR\nTOOTHLESS!\nCARD', 110, ['#FFFFFF', '#FFD426', '#FFFFFF']), W * .74, H * .2 if False else H * .16, ease_out_back(tl / .3) * .7, 3)
+        paste_c(rgba, text_layer('SHARE YOUR\nTOOTHLESS!\nCARD', 110, ['#FFFFFF', '#FFD426', '#FFFFFF']), W * .76, H * .22, ease_out_back(tl / .3) * .7, 3)
     else:
         paste_c(rgba, text_layer('SHARE YOUR\nTOOTHLESS! CARD', 104, ['#FFFFFF', '#FFD426']), W / 2, H * .085, ease_out_back(tl / .3), -3)
     return rgba.convert('RGB')
 
 def end_scene(tl):
     img = logo_scene(tl, end=True).convert('RGBA')
-    items = [(bt(1), 'PLAY FREE!', 'text'), (bt(2), 'sugarbrickroad.com', 'pill'), (bt(3.5), 'no download · just your camera', 'small')]
+    items = [(bt(1), 'PLAY FREE!', 'text'), (bt(3.5), 'no download · just your camera', 'small')]
     for t0, txt, kind in items:
         ti = tl - t0
         if ti < 0: continue
@@ -273,6 +273,14 @@ def render(i):
         tb = bt(bb)
         if tb <= t < tb + 1.8:
             confetti(rgba, t, tb, W * (.5 if k % 2 == 0 else (.25 if k % 4 == 1 else .75)), H * .45, 90 if P else 70, seed=k * 7 + 1, scale=1.0 if P else .8)
+    # url pill, always on screen
+    if s['kind'] == 'end':
+        k = 1 + .25 * ease_out(tl / .4)
+        ux, uy = (W / 2, H * .77) if P else (W * .75, H * .55)
+        paste_c(rgba, pill('sugarbrickroad.com', 56 if P else 46, '#E8326B'), ux, uy, k * (1 + .03 * PUNCH[0]), 0)
+    else:
+        ux, uy = (W / 2, H * .70) if P else (W / 2, H * .075)
+        paste_c(rgba, pill('sugarbrickroad.com', 56 if P else 52, '#E8326B'), ux, uy, 1 + .03 * PUNCH[0], 0)
     # fade in/out
     img = rgba.convert('RGB')
     if t > DUR - .4: img = flash(img, (t - (DUR - .4)) / .4, (255, 255, 255))
