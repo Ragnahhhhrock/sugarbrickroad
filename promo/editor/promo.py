@@ -24,8 +24,8 @@ add(1, **C('runA', 26, 1.2, 1.35, 1.5, .5, .72), wl='phone')
 add(1, **C('runA', 95, 1.2, 1.3, 1.45, .5, .7), wl='phone')
 add(1, **C('runA', 172, 1.2, 1.3, 1.45, .5, .7), wl='phone')
 add(1, **C('runA', 255, 1.2, 1.25, 1.4, .5, .55), wl='phone')
-# 4-8 logo slam
-add(4, kind='logo')
+# 4-10 logo: tongue unfurls
+add(6, kind='logo')
 # 8-12 turn your head
 add(2, **C('runA', 178, 1.3, 1.0, 1.15, .5, .6), wl='phone')
 add(2, **C('runB', 80, 1.3, 1.0, 1.15, .5, .6), wl='phone')
@@ -86,18 +86,20 @@ TX = [
 ]
 SUB = [  # small pills under the big text
     (1, 4, 'just use your camera', '#8D4FD6', .33 if P else .66),
-    (6, 8, 'FREE · NO DOWNLOAD', '#8D4FD6', .86 if P else .9),
+    (7.4, 8, 'FREE · NO DOWNLOAD', '#8D4FD6', .86 if P else .9),
     (9, 12, 'to pick a conveyor', '#58C2AE', .32 if P else .62),
     (13, 16, 'to chomp the bricks', '#E8326B', .33 if P else .62),
     (17, 20, 'chain chomps for big points', '#FF8A1C', .26 if P else .58),
     (26, 32, 'every 4 levels', '#E8326B', .6 if P else .64),
     (41, 44, 'same bricks for everyone', '#FF8A1C', .32 if P else .62),
 ]
-BURSTS = [4, 4.05, 16, 20, 24, 32, 48, 56, 60, 64]
-TX = [(a + SHIFT, b + SHIFT) + tuple(r) for (a, b, *r) in TX]
+BURSTS = [7.3, 7.35, 16, 20, 24, 32, 48, 56, 60, 64]
+EXT = 2  # logo segment grew by 2 beats
+def sh(x): return x + SHIFT + (EXT if x >= 8 else 0)
+TX = [(sh(a), sh(b)) + tuple(r) for (a, b, *r) in TX]
 TX = [tuple(x) for x in TX]
-SUB = [(a + SHIFT, b + SHIFT) + tuple(r) for (a, b, *r) in SUB]
-BURSTS = [x + SHIFT for x in BURSTS]
+SUB = [(sh(a), sh(b) if b != 8 else b + SHIFT + EXT) + tuple(r) for (a, b, *r) in SUB]
+BURSTS = [sh(x) for x in BURSTS]
 
 def seg_at(b):
     for s in SEGS:
@@ -150,11 +152,11 @@ def poster_scene(tl, W=W, H=H, P=P, gameplay=None):
 def logo_scene(tl, end=False):
     bgz = 1.08 + 0.04 * math.sin(tl * 2)
     img = zoom_crop(bg_splash(), bgz)
-    lg = logo_anim(tl)
+    lg = asset(f'frames/unfurl/{min(299, int(tl * FPS)):04d}.png')
     base = (W * .92 / lg.width) if P else (H * .78 / lg.height)
     if end: base *= .86 if P else .8
-    sc = base * ease_out_back(tl / .45, 2.6) * (1 + .035 * punch(tl))
-    rot = math.sin(tl * 3.2) * 2.5
+    sc = base * (1 + .025 * punch(tl))
+    rot = 0
     cy = H * (.36 if P else .44) if end else H * (.42 if P else .46)
     cx = W / 2 if P or not end else W * .27
     rgba = img.convert('RGBA')
@@ -244,7 +246,7 @@ def render(i):
     kind = s['kind']
     if kind == 'clip':
         g = None if (not P and s.get('wl') == 'triple') else game_img(s, tl)
-        if s.get('share') and b >= 46 + SHIFT: g = share_ring(g, s, tl, t)
+        if s.get('share') and b >= sh(46): g = share_ring(g, s, tl, t)
         if P:
             img = g
         else:
@@ -267,7 +269,7 @@ def render(i):
         img = whip(img, (1 - cut_t / .12) * 60, axis=1 if seg_i % 2 else 0)
     if cut_t < .1 and seg_i % 3 == 1:
         img = rgb_split(img, (1 - cut_t / .1) * 22)
-    img = flash(img, .55 * (1 - cut_t / .12) if seg_i > 0 and s['b0'] - SHIFT in (0, 4, 8, 12, 16, 20, 24, 32, 40, 44, 48, 52, 56) else 0)
+    img = flash(img, .55 * (1 - cut_t / .12) if seg_i > 0 and s['b0'] in [sh(x) for x in (0, 4, 8, 12, 16, 20, 24, 32, 40, 44, 48, 52, 56)] else 0)
     # share button highlight
     rgba = img.convert('RGBA')
     # text
