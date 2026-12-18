@@ -1,0 +1,13 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Logo test: tongue unfurl · Sugar Brick Road</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&display=swap" rel="stylesheet">
+<style>html,body{margin:0;height:100%}body{background:#cfeeff url(/splash.svg) center/cover no-repeat;font-family:Fredoka,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#3B2320}
+img{display:block;width:min(92vw,560px);height:auto;filter:drop-shadow(0 6px 10px rgba(59,35,32,.18))}
+.bar{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+button,a{font:700 20px Fredoka,sans-serif;border:0;border-radius:999px;padding:12px 26px;cursor:pointer;text-decoration:none;box-shadow:0 5px 0 rgba(0,0,0,.18)}
+button{background:#E8326B;color:#fff}a{background:#FFF6EA;color:#3B2320}
+button:active,a:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.18)}</style></head>
+<body><img id="logo" src="logo-unfurl.svg" alt="Sugar Brick Road" width="924" height="790">
+<div class="bar"><button id="replay">Replay</button><a href="/">Live home</a></div>
+<script>document.getElementById('replay').onclick=()=>{const i=document.getElementById('logo');i.src='logo-unfurl.svg?r='+Date.now();};</script>
+</body></html>
